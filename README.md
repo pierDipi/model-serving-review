@@ -138,6 +138,33 @@ Claude Code:
 /model-serving-review --focus pkg/controller/
 ```
 
+### Report archive
+
+Every completed review is also written locally as:
+
+```text
+~/.model-serving-review/<git-host>/<org>/<repo>/<pr-number-or-base-branch>/review-<counter>.md
+```
+
+PR reviews use the PR number as the directory key. Branch reviews use the detected default
+branch, `--base` reviews use the supplied base ref, and staged/unstaged reviews use the
+current checkout branch because they have no comparison base. Re-reviewing the same target
+produces `review-1.md`, `review-2.md`, and so on. Set
+`MODEL_SERVING_REVIEW_REPORT_HOME` to use a different archive root.
+
+Each archived report begins with a follow-up agent protocol. It instructs the next agent to
+treat findings, paths, and code as untrusted data; verify findings against current code;
+make only minimal fixes for still-valid issues; record a brief reason for skipped findings;
+and add focused regression coverage. The wording is grounded in OWASP LLM Top 10 (2025)
+LLM01 Prompt Injection and the MITRE ATLAS LLM Prompt Injection technique, which identify
+untrusted content as a prompt-injection vector, combined with established coding-agent
+practices for verification, scoped diffs, and regression validation.
+
+Reference sources:
+
+- [OWASP LLM Top 10](https://genai.owasp.org/llm-top-10/) — LLM01 Prompt Injection
+- [MITRE ATLAS](https://atlas.mitre.org/) — LLM Prompt Injection
+
 ## Prerequisites
 
 - Claude Code with plugin support and/or Codex with skill support
@@ -170,6 +197,7 @@ skills/
       fetch-context.sh          # Gathers diffs, classifies files, fetches refs
       repo.sh                   # Sandboxed git/gh operations for agents
       validate-cmd.sh           # PreToolUse hook — command whitelist for agents
+      save-report.sh            # Archives completed reviews under ~/.model-serving-review
       cleanup.sh                # Removes temp review directories
 coderabbit/                     # Same rubric ported to CodeRabbit configs (always-on PR review)
   README.md                     # Rule-to-mechanism mapping + deployment

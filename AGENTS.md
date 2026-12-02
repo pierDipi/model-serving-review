@@ -22,6 +22,8 @@ User invokes $model-serving-review (Codex) or /model-serving-review (Claude Code
         ├─ Pass 2: Verification ────── finding-verifier (batches of ≤5)
         │
         └─ Report: ranked findings with rule IDs
+            │
+            └─ save-report.sh ──► ~/.model-serving-review/<host>/<org>/<repo>/...
 ```
 
 ## Agent descriptions

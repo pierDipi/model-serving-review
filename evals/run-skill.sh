@@ -86,6 +86,8 @@ run_one() {
   [[ -n "$MODEL" ]] && model_args=(--model "$MODEL")
   local profile_args=()
   [[ -n "$PROFILE" ]] && profile_args=(--profile "$PROFILE")
+  # Keep fixture archives out of the user's real review history.
+  export MODEL_SERVING_REVIEW_REPORT_HOME="$repo_dir/.model-serving-review-archive"
 
   if [[ "$RUNTIME" == "codex" ]]; then
     raw="$fixture_dir/skill-result.md"

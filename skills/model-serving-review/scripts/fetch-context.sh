@@ -11,8 +11,12 @@ MODE=""
 BASE_REF=""
 PR_URL=""
 PR_BASE_SHA=""
+PR_NUMBER=""
 WORK_DIR=""
 REPO_PATH=""
+GIT_HOST="unknown"
+REPO_OWNER="local"
+REPO_NAME="unknown"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -68,17 +72,31 @@ else
   cd "$WORK_DIR"
 fi
 
-detect_repo() {
-  local url
+detect_repo_identity() {
+  local url=""
   for remote in upstream origin; do
     if url=$(git remote get-url "$remote" 2>/dev/null); then
       break
     fi
   done
-  if [[ "$url" =~ github\.com[:/]([^/]+/[^/.]+) ]]; then
-    echo "${BASH_REMATCH[1]}"
-  else
-    echo "unknown"
+
+  url="${url%%#*}"
+  url="${url%%\?*}"
+  url="${url%.git}"
+  url="${url%/}"
+
+  if [[ "$url" =~ ^https?://([^@]+@)?([^/:@]+)(:[0-9]+)?/([^/]+)/([^/]+)$ ]]; then
+    GIT_HOST="${BASH_REMATCH[2]}"
+    REPO_OWNER="${BASH_REMATCH[4]}"
+    REPO_NAME="${BASH_REMATCH[5]}"
+  elif [[ "$url" =~ ^ssh://([^@]+@)?([^:/]+)(:[0-9]+)?/([^/]+)/([^/]+)$ ]]; then
+    GIT_HOST="${BASH_REMATCH[2]}"
+    REPO_OWNER="${BASH_REMATCH[4]}"
+    REPO_NAME="${BASH_REMATCH[5]}"
+  elif [[ "$url" =~ ^([^@]+@)?([^:]+):([^/]+)/([^/]+)$ ]]; then
+    GIT_HOST="${BASH_REMATCH[2]}"
+    REPO_OWNER="${BASH_REMATCH[3]}"
+    REPO_NAME="${BASH_REMATCH[4]}"
   fi
 }
 
@@ -100,7 +118,16 @@ default_branch() {
   echo "master"
 }
 
-REPO=$(detect_repo)
+detect_repo_identity
+GIT_HOST="${GIT_HOST,,}"
+if [[ "$REPO_OWNER" =~ ^[A-Za-z0-9_.-]+$ && "$REPO_NAME" =~ ^[A-Za-z0-9_.-]+$ && "$REPO_OWNER" != "." && "$REPO_OWNER" != ".." && "$REPO_NAME" != "." && "$REPO_NAME" != ".." ]]; then
+  REPO="${REPO_OWNER}/${REPO_NAME}"
+else
+  GIT_HOST="unknown"
+  REPO_OWNER="local"
+  REPO_NAME="unknown"
+  REPO="unknown"
+fi
 IS_ODH="false"
 [[ "$REPO" == *opendatahub* ]] && IS_ODH="true"
 
@@ -111,15 +138,19 @@ DB=$(default_branch)
 
 DIFF_ARGS=""
 SOURCE_DESC=""
+BASE_BRANCH=""
+REVIEW_KEY=""
 
 case "$MODE" in
   staged)
     DIFF_ARGS="--cached"
     SOURCE_DESC="staged changes"
+    BASE_BRANCH=""
     ;;
   unstaged)
     DIFF_ARGS=""
     SOURCE_DESC="unstaged changes"
+    BASE_BRANCH=""
     ;;
   branch)
     if ! DB_COMMIT=$(git rev-parse --verify --quiet "${DB}^{commit}"); then
@@ -132,6 +163,7 @@ case "$MODE" in
     fi
     DIFF_ARGS="${MERGE_BASE}..HEAD"
     SOURCE_DESC="branch ${LOCAL_BRANCH} vs ${DB} ($(git rev-parse --short "${MERGE_BASE}")..$(git rev-parse --short HEAD))"
+    BASE_BRANCH="${DB##*/}"
     ;;
   base)
     if ! git rev-parse --verify --quiet "${BASE_REF}^{commit}" >/dev/null; then
@@ -144,8 +176,15 @@ case "$MODE" in
     else
       SOURCE_DESC="HEAD vs ${BASE_REF}"
     fi
+    BASE_BRANCH="$BASE_REF"
     ;;
 esac
+
+if [[ -n "$PR_NUMBER" ]]; then
+  REVIEW_KEY="$PR_NUMBER"
+else
+  REVIEW_KEY="${BASE_BRANCH:-$LOCAL_BRANCH}"
+fi
 
 # Get all changed files
 if [[ "$MODE" == "unstaged" ]]; then
@@ -232,6 +271,12 @@ to_json_array() {
 
 jq -n \
   --arg scripts_dir "$SCRIPTS_DIR" \
+  --arg git_host "$GIT_HOST" \
+  --arg repo_owner "$REPO_OWNER" \
+  --arg repo_name "$REPO_NAME" \
+  --arg pr_number "$PR_NUMBER" \
+  --arg base_branch "$BASE_BRANCH" \
+  --arg review_key "$REVIEW_KEY" \
   --arg repo "$REPO" \
   --arg is_odh "$IS_ODH" \
   --arg branch "$LOCAL_BRANCH" \
@@ -247,6 +292,12 @@ jq -n \
   --argjson ci_files "$(to_json_array "$CI_FILES")" \
   '{
     scripts_dir: $scripts_dir,
+    git_host: $git_host,
+    repo_owner: $repo_owner,
+    repo_name: $repo_name,
+    pr_number: $pr_number,
+    base_branch: $base_branch,
+    review_key: $review_key,
     repo: $repo,
     is_odh: ($is_odh == "true"),
     branch: $branch,

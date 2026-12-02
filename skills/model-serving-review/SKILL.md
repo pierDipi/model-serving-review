@@ -53,6 +53,12 @@ Fields in metadata.json:
 - `scripts_dir` — absolute path to repo.sh and other scripts (use this in agent prompts instead of relative paths)
 - `review_dir` — path to the review directory (contains diffs and reference files)
 - `work_dir` — path to the repo root (local checkout or pre-checked-out PR repository)
+- `git_host` — normalized git host (for example, `github.com`)
+- `repo_owner` — repository owner/organization
+- `repo_name` — repository name
+- `pr_number` — PR number for PR URL mode, empty for local reviews
+- `base_branch` — comparison base for branch/base modes; empty for staged and unstaged changes
+- `review_key` — archive directory key: PR number, or the local base/current branch
 - `repo` — detected from git remote
 - `is_odh` — true for opendatahub-io repos
 - `source_desc` — human-readable description of what's being reviewed
@@ -164,13 +170,33 @@ Skipped: {categories with no applicable files}
 
 If no findings survived: "No issues found. Checked: {categories}."
 
-Print the report to the terminal.
+Archive the report before cleanup. Invoke:
+
+```bash
+bash "${SKILL_DIR}/scripts/save-report.sh" --metadata "${review_dir}/metadata.json"
+```
+
+Pass the complete report markdown on stdin. Use the runtime's stdin mechanism or a quoted heredoc with a delimiter that does not occur in the report; never interpolate the report into the shell command. The script prepends a fixed follow-up agent protocol to the archived copy; the report printed in-session remains findings-only. The script prints the archive path:
+
+```text
+~/.model-serving-review/<git-host>/<org>/<repo>/<pr-number-or-base-branch>/review-<counter>.md
+```
+
+PR reviews use the PR number as the directory key. Branch reviews use the detected default branch, `--base` reviews use the supplied base ref, and staged/unstaged reviews use the current checkout branch because they have no comparison base. The counter is per directory, so repeated reviews of the same target become `review-1.md`, `review-2.md`, and so on.
+
+Then print the report to the terminal, followed by:
+
+```text
+Archived: <printed archive path>
+```
+
+If archival fails, still print the review and include the error as a warning. Do not replace the review with the archive error.
 
 **If `--comment <PR>` was specified**, post via `gh pr comment` (this will require user approval — it is intentionally NOT in allowed-tools).
 
 ## Cleanup
 
-Delete the review directory after the review is complete:
+Delete the review directory after the report has been printed and archival has been attempted:
 ```bash
 bash "${SKILL_DIR}/scripts/cleanup.sh" <review_dir>
 ```

@@ -17,7 +17,7 @@ RESULTS_DIR ?= $(shell ls -1dt $(EVALS_DIR)/results/*/ 2>/dev/null | head -1)
 
 .DEFAULT_GOAL := help
 
-.PHONY: help evals evals-setup evals-run evals-grade evals-clean validate-skill test-fetch-context
+.PHONY: help evals evals-setup evals-run evals-grade evals-clean validate-skill test-fetch-context test-save-report test-scripts
 
 help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -43,6 +43,11 @@ validate-skill: ## Validate the skill with the Codex skill-creator validator
 
 test-fetch-context: ## Regression-test PR diff base selection
 	bash $(EVALS_DIR)/test-fetch-context.sh
+
+test-save-report: ## Regression-test local review report archival
+	bash $(EVALS_DIR)/test-save-report.sh
+
+test-scripts: test-fetch-context test-save-report ## Run script regression tests
 
 evals-grade: ## Grade skill outputs in the latest (or RESULTS_DIR=...) results dir
 	@test -n "$(RESULTS_DIR)" || { echo "no results dir found; run 'make evals-setup' first" >&2; exit 1; }
