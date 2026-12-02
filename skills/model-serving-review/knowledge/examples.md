@@ -174,6 +174,168 @@ container.SecurityContext.ReadOnlyRootFilesystem = ptr.To(true)
 > "We've run into different restart/rollout issues because of unrelated annotations/labels get added."
 > The test: "If only the controller binary changes, does `kubectl diff` show changes on any managed Deployment?"
 
+## Observability
+
+### State Lifecycle (OBS-010)
+
+```go
+// BAD: success condition is never cleared on failure or rollback
+func (r *Reconciler) markStatus(status *Status, reconcileErr error) {
+    if reconcileErr == nil {
+        status.SetCondition(ModelReady, True, "Succeeded", "model is ready")
+    }
+}
+
+// GOOD: every meaningful outcome has a stable, actionable condition
+func (r *Reconciler) markStatus(status *Status, reconcileErr error) {
+    if reconcileErr != nil {
+        status.SetCondition(ModelReady, False, "ReconcileFailed", reconcileErr.Error())
+        return
+    }
+    if !r.modelAvailable() {
+        status.SetCondition(ModelReady, False, "ModelUnavailable", "model deployment has no available replicas")
+        return
+    }
+    status.SetCondition(ModelReady, True, "ModelAvailable", "model endpoint is accepting traffic")
+}
+```
+
+```go
+// REST/proxy components: use the established state surface, not a fake Kubernetes condition
+// BAD: every upstream failure becomes an identical 500 with no stable machine-readable cause
+func (h *Handler) writeUpstreamError(w http.ResponseWriter, err error) {
+    http.Error(w, err.Error(), http.StatusInternalServerError)
+}
+
+// GOOD: stable response code and machine-readable cause; details stay out of the client body
+func (h *Handler) writeUpstreamError(w http.ResponseWriter, req *Request, err error) {
+    if errors.Is(err, context.DeadlineExceeded) {
+        h.writeError(w, http.StatusGatewayTimeout, "UpstreamTimeout")
+        return
+    }
+    h.writeError(w, http.StatusBadGateway, "UpstreamUnavailable")
+}
+```
+
+### Missing Transition Event (OBS-020)
+
+```go
+// BAD: creation, degradation, and recovery are invisible outside status polling
+r.Client.Create(ctx, route)
+
+// GOOD: meaningful point-in-time transitions emit one event; repeated no-ops do not
+created, err := r.createRouteIfMissing(ctx, route)
+if err != nil {
+    r.Recorder.Eventf(svc, Warning, "RouteCreationFailed", "failed to create route: %v", err)
+    return err
+}
+if created {
+    r.Recorder.Event(route, Normal, "RouteCreated", "created gateway route")
+}
+```
+
+### Metric Labels and Registration (OBS-030)
+
+```go
+// BAD: aggregate metric cannot distinguish tenant, model, or outcome,
+// and reconciling twice registers the same metric twice
+requests := prometheus.NewCounter(prometheus.CounterOpts{Name: "gateway_requests_total"})
+prometheus.Register(requests)
+requests.Inc()
+
+// GOOD: startup-registered collector with bounded, discriminating labels
+var requestCounter = prometheus.NewCounterVec(
+    prometheus.CounterOpts{Name: "gateway_requests_total"},
+    []string{"namespace", "model", "outcome"},
+)
+requestCounter.WithLabelValues(svc.Namespace, modelID, outcome).Inc()
+```
+
+```go
+// BAD: proxy counter cannot distinguish route, backend, protocol, or outcome
+proxyRequestsTotal.Inc()
+
+// GOOD: bounded proxy labels expose routing and failure dimensions
+proxyRequestsTotal.WithLabelValues(
+    req.Namespace,
+    req.Route,
+    backend.Name,
+    req.Protocol,
+    outcome,
+).Inc()
+```
+
+### Structured Log Consistency and Safety (OBS-040)
+
+```go
+// BAD: key changes in the same path and leaks an authorization credential
+logger.Info("authorized request", "apiKey", apiKey)
+logger.Info("request complete", "modelKey", modelID)
+
+// GOOD: stable keys, no credential values, and a stable component identifier
+logger.V(1).Info("authorized request",
+    "component", "gateway",
+    "namespace", req.Namespace,
+    "name", req.Name,
+    "modelID", modelID,
+)
+logger.Error(err, "request failed",
+    "component", "gateway",
+    "namespace", req.Namespace,
+    "name", req.Name,
+    "modelID", modelID,
+)
+```
+
+```go
+// BAD: proxy logs use unstable keys and can expose the authorization header or request body
+logger.Info("proxy request", "auth", req.Header.Get("Authorization"), "payload", req.Body)
+logger.Info("done", "target", backend.Name)
+
+// GOOD: stable request dimensions, request ID, redacted sensitive values, and debug-level detail
+logger.V(1).Info("proxy request",
+    "component", "ai-gateway",
+    "requestID", req.ID,
+    "namespace", req.Namespace,
+    "route", req.Route,
+    "backend", backend.Name,
+    "protocol", req.Protocol,
+    "outcome", outcome,
+)
+```
+
+### OpenTelemetry Logging Semantics (OBS-040)
+
+OpenTelemetry Logs is the preferred recommendation for new logging pipelines and material log-schema, transport, or
+severity changes. Use OTel semantic-convention names for equivalent attributes; if a repository must keep an
+established non-OTel pipeline for now, recommend an OTel-compatible bridge or migration rather than inventing another
+incompatible schema.
+
+```go
+// BAD: hand-rolled severity and trace fields bypass the OTel bridge, downgrade the level,
+// and flatten the exception into prose
+logger.Info("upstream failed",
+    "level", "warn",
+    "traceID", trace.SpanContextFromContext(ctx).TraceID().String(),
+    "error", err.Error(),
+)
+
+// GOOD: context lets the OTel bridge attach trace/span IDs and own severity mapping;
+// equivalent attributes use semantic-convention names and exceptions stay structured
+logger.ErrorContext(ctx, "upstream request failed",
+    "http.request.method", req.Method,
+    "http.route", req.Route,
+    "network.protocol.name", req.Protocol,
+    "backend", backend.Name,
+    "exception.type", fmt.Sprintf("%T", err),
+    "exception.message", err.Error(),
+)
+```
+
+Resource attributes identify the process, not the request. Keep values such as `service.name`,
+`service.version`, and deployment environment low-cardinality and initialize them with the OTel
+SDK; keep request IDs and routing dimensions as log-record attributes.
+
 ## Upstream Sync
 
 ### Don't Modify Upstream Files (SYNC-010)

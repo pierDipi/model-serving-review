@@ -16,12 +16,13 @@ Runs a multi-agent review pipeline on your diff:
 
 1. **Gather context** — extracts diffs, classifies files, fetches cross-repo references
 2. **Parallel review** — specialized agents check controller correctness, API consistency, config/overlay discipline,
-   security/migration safety, and test coverage
+   security/migration safety, test coverage, and observability
 3. **Adversarial verification** — a verifier agent refutes false positives
 4. **Report** — ranked findings with rule IDs, severity, and fix suggestions
 
-Coverage spans 60+ rules across controller patterns, API design, upstream sync, kustomize config, TLS/security,
-migration safety, testing, naming, cross-repo coordination, gateway and operator behavior, and bug-prone patterns
+Coverage spans 60+ rules across controller patterns, API design, observability, upstream sync, kustomize config,
+TLS/security, migration safety, testing, naming, cross-repo coordination, gateway and operator behavior, and
+bug-prone patterns
 derived from real incidents. Repository identity is risk context, not a rule gate: most rules apply wherever the
 changed behavior matches.
 
@@ -188,6 +189,7 @@ agents/
   config-reviewer.md            # Kustomize, overlays, naming
   safety-reviewer.md            # Security, migration, bug patterns
   test-coverage-reviewer.md     # Behavior-to-test coverage and test quality
+  observability-reviewer.md     # Runtime states, request outcomes, metrics, and structured logging
   finding-verifier.md           # Adversarial false-positive filter
 skills/
   model-serving-review/
@@ -220,7 +222,7 @@ evals/
   fixtures/
     common.sh                   # Shared helpers (init_repo, write_file, commit)
     ctl-010-deep-nesting.sh     # One fixture per rule or scenario
-...                         # 40 fixtures total
+...                         # 48 fixtures total
 ```
 
 ## Local testing

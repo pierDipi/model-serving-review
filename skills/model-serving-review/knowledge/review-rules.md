@@ -43,7 +43,8 @@ Guard against nil panics. Presets/baseRefs mean the "full spec" isn't available 
 
 **CTL-030 | MUST | Event emission**
 Never produce events on success or no-op. This causes high API server load and triggers client-side rate limiting.
-Events are for errors and state transitions.
+Events are for errors and state transitions. `OBS-020` owns the opposite defect: missing event coverage for a
+meaningful transition. Do not flag the same event-emission call under both rules.
 
 **CTL-040 | MUST | Sub-reconciler handling optional features**
 Handle transitions: scheduler enabled→disabled, multi-node→single-node. Generic CRUD must handle `IsNotFound` AND
@@ -79,6 +80,70 @@ changes in modelcar/init container commands (RHOAIENG-71245), (2) annotation inj
 RHOAIENG-59339), (3) config value changes that propagate to pod specs (RHOAIENG-59268), (4) security context changes (
 readOnlyRootFilesystem, runAsNonRoot), (5) new labels/annotations added to pod metadata, (6) entrypoint script
 formatting changes. (26+ Blockers across BUG-010, BUG-030, BUG-120)
+
+## Observability (OBS-*)
+
+Observability is a property of runtime behavior, not a file type. These defects are production-visible even when
+reconciliation eventually succeeds, and they can appear in a diff that never directly touches a status, event, metric,
+or logging API. Apply these rules whenever changed behavior introduces or changes a state, mode, transition, failure
+class, dependency, rollout phase, or operator-actionable outcome.
+They apply to controllers and operators, REST APIs, gateways, proxies, data-plane request paths, and any other
+component that exposes operational state or handles production traffic.
+
+**OBS-010 | MUST | Meaningful state exposed through the component's state surface**
+Every meaningful outcome needs a stable, machine-readable representation through the state surface appropriate to the
+component. For a custom resource, that normally means a condition with stable `Type` and `Reason`, an actionable
+`Message`, and a complete lifecycle. For a REST API, proxy, or data-plane component, it may instead mean a
+health/readiness contract, stable response or error code, admin state, or another established repository signal. A
+success or progression state must be cleared, replaced, or explicitly made false on failure, dependency loss, rollback,
+or feature disablement. Do not leave stale success state after a transition. For custom-resource status, `OBS-010`
+owns condition lifecycle and operator actionability while `MAAS-110` owns the higher-level readiness contract and
+independent submodule condition design; do not report the same status-condition defect under both rules. Do not demand
+a Kubernetes condition for a component with no custom-resource status. When a change introduces a state operators or
+automation need to distinguish, evaluate whether an existing condition or API contract can represent it; do not create
+new state for internal-only or transient behavior that has no operator action.
+
+**OBS-020 | MUST | Event coverage for meaningful transitions**
+Expose a warning signal for material failures and a normal signal for a transition an operator needs to know occurred,
+such as resource creation, degradation, recovery, or rollback. Controller-owned resources normally use Kubernetes
+events; REST APIs, proxies, and data-plane components normally use structured transition, audit, or admin-event logs
+rather than emitting a signal for every request. Avoid duplicate signal spam and repeated no-op signals. The boundary
+with `CTL-030` is exact: `CTL-030` flags events emitted on success or no-op; `OBS-020` flags missing coverage for a
+meaningful transition. Exactly one of those defects applies to a given signal path.
+
+**OBS-030 | MUST | New user-visible metrics**
+New user-visible behavior that operators need to distinguish needs a counter or gauge. Metrics that can vary by
+tenant, namespace, model, route, backend, plugin, protocol, or outcome must carry labels sufficient to distinguish
+those dimensions without making cardinality unbounded. For request paths, include bounded dimensions such as method,
+route, backend, protocol, and outcome where they are needed to diagnose routing, authorization, streaming, or plugin
+behavior. Register metrics once at startup or through a registry-aware factory, not per request or reconcile. Do not
+merely flag every new code path: require evidence that the behavior is user-visible and that an operator cannot
+diagnose or alert on it without the metric. Consider new modes, state transitions, failure classes, and outcomes, not
+only direct collector changes.
+
+**OBS-040 | MUST | Structured service and controller logging**
+Use consistent keys for the same object, request, or reconcile path. Controllers need stable keys such as `namespace`,
+`name`, and a component or reconcile identifier. REST APIs, proxies, and data-plane request paths need stable keys for
+request ID, tenant or namespace, model, route, backend, protocol, and outcome where those dimensions are part of the
+operational contract. Never log tokens, credentials, authorization headers, API keys, request bodies, or other secret
+or potentially sensitive values. Use debug for per-request or per-reconcile detail, info for rare component-level
+actions, warning for degraded but recoverable states, and error for returned failures. Do not flag a level change when
+repository convention or surrounding call sites show that it is intentional.
+Logs should capture the evidence needed to diagnose a new state or failure path at the appropriate level; high-volume
+detail belongs at debug, while rare transitions and actionable degradation belong at info or warning.
+OpenTelemetry Logs is the preferred default for a new logging pipeline or a material change to log schema, transport,
+or severity handling. Recommend that path in the finding or review comment, including OTel semantic conventions for
+equivalent attributes. Do not demand an unrelated repository-wide migration in a small behavior change; when an
+established non-OTel pipeline remains, use its conventions consistently and suggest an OTel-compatible bridge or
+migration as the follow-up. New log attributes should use an existing OTel semantic-convention name when one applies,
+and custom names must be stable and deliberately namespaced.
+When logs are exported through OpenTelemetry, preserve the OTel logging model: let the repository's OTel bridge map
+the native level to `SeverityText` and `SeverityNumber` instead of adding an unrelated custom level field; do not
+downgrade warning/error semantics. Pass request or reconcile context to the logger so the SDK can correlate
+`trace_id` and `span_id`; do not copy trace identifiers manually when automatic context propagation is available.
+Prefer OpenTelemetry semantic-convention names for equivalent attributes, keep resource attributes such as service
+identity and deployment environment low-cardinality and process-scoped, and represent exceptions structurally with
+stable exception type, message, and stacktrace fields rather than flattening them into prose.
 
 ## Upstream Sync & ODH Overlay Discipline (SYNC-*)
 

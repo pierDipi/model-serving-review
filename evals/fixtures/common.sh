@@ -13,6 +13,7 @@ init_repo() {
   git init -q
   git config user.email "eval@test.local"
   git config user.name "Eval Bot"
+  git config commit.gpgsign false
 
   # Simulate a kserve-like remote so fetch-context.sh detects the repo correctly.
   local remote="${1:-https://github.com/kserve/kserve.git}"
@@ -29,7 +30,7 @@ write_file() {
 # Commit all current changes with a message.
 commit() {
   git add -A
-  git commit -q -m "${1:-initial}" --allow-empty
+  git commit --no-verify -q -m "${1:-initial}" --allow-empty
 }
 
 # Emit the repo path — the harness reads this.

@@ -88,6 +88,8 @@ jq -e '.go_files | index("maas-controller/pkg/platform/tenantreconcile/reconcile
 jq -e '.api_files | index("maas-api/internal/api_keys/handler.go") != null' "$MAAS_METADATA" >/dev/null
 jq -e '.config_files | index("deployment/base/maas-api/rbac/role.yaml") != null' "$MAAS_METADATA" >/dev/null
 jq -e '.test_files | index("test/e2e/tests/test_api_keys.py") != null' "$MAAS_METADATA" >/dev/null
+jq -e '.observability_files | index("maas-controller/pkg/platform/tenantreconcile/reconciler.go") != null' "$MAAS_METADATA" >/dev/null
+jq -e '.observability_files | index("deployment/base/maas-api/rbac/role.yaml") != null' "$MAAS_METADATA" >/dev/null
 [[ -s "$MAAS_REVIEW_DIR/controller.diff" ]]
 [[ -s "$MAAS_REVIEW_DIR/api.diff" ]]
 [[ -s "$MAAS_REVIEW_DIR/config.diff" ]]
@@ -122,6 +124,8 @@ jq -e '.go_files | index("pkg/tenant/reconciler.go") != null' "$AI_GATEWAY_METAD
 jq -e '.api_files | index("api/inference/v1alpha1/types.go") != null' "$AI_GATEWAY_METADATA" >/dev/null
 jq -e '.config_files | index("config/manifests/praxis-extproc/rbac/role.yaml") != null' "$AI_GATEWAY_METADATA" >/dev/null
 jq -e '.test_files | index("test/envtest/tenant_test.go") != null' "$AI_GATEWAY_METADATA" >/dev/null
+jq -e '.observability_files | index("pkg/tenant/reconciler.go") != null' "$AI_GATEWAY_METADATA" >/dev/null
+jq -e '.observability_files | index("config/manifests/praxis-extproc/rbac/role.yaml") != null' "$AI_GATEWAY_METADATA" >/dev/null
 grep -q 'pkg/tenant/reconciler.go' "$AI_GATEWAY_REVIEW_DIR/controller.diff"
 grep -q 'api/inference/v1alpha1/types.go' "$AI_GATEWAY_REVIEW_DIR/api.diff"
 grep -q 'config/manifests/praxis-extproc/rbac/role.yaml' "$AI_GATEWAY_REVIEW_DIR/config.diff"
@@ -132,6 +136,8 @@ grep -q 'config/manifests/praxis-extproc/rbac/role.yaml' "$AI_GATEWAY_REVIEW_DIR
 }
 jq -e '.files | index("pkg/controller/controller.go") != null' "$METADATA" >/dev/null
 jq -e '.files | index("pkg/controller/controller_test.go") != null' "$METADATA" >/dev/null
+jq -e '.observability_files | index("pkg/controller/controller.go") != null' "$METADATA" >/dev/null
+jq -e '.observability_files | index("pkg/controller/controller_test.go") == null' "$METADATA" >/dev/null
 [[ "$(jq -r '.source_desc' "$METADATA")" == "PR #1234 ($(git -C "$REPO_DIR" rev-parse --short "$BASE_SHA")..$(git -C "$REPO_DIR" rev-parse --short HEAD))" ]] || {
   echo "FAIL: source description does not identify the exact PR base" >&2
   exit 1

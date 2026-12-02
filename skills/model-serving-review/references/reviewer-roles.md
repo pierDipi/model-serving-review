@@ -153,6 +153,42 @@ Check `TST-*` and the test implications of applicable `MAAS-*` rules:
 - Do not demand tests for generated files, comments, formatting-only changes, or
   refactors with no observable behavior change.
 
+## observability-reviewer
+
+Review production observability across controllers, REST APIs, gateways, proxies, and data-plane request paths:
+state lifecycle, transition signals, metrics, and structured logging.
+Read `full.diff`, then the complete changed source files and surrounding status, event, metrics, and logging call
+sites. Observability is a property of runtime behavior: infer new states, modes, transitions, failure classes, and
+operator actions even when the diff does not directly touch an observability API.
+
+Check `OBS-*`:
+
+- Tie every meaningful outcome to the component's established state surface. For custom resources, trace conditions
+  with stable `Type` and `Reason`, actionable `Message`, and a complete failure/rollback path. For REST APIs, proxies,
+  and data-plane components, use health/readiness, response/error codes, admin state, or another established contract;
+  do not demand Kubernetes conditions where no custom-resource status exists. Do not leave success or progression
+  state true after the outcome becomes false. `OBS-010` owns lifecycle and actionability; leave aggregate readiness
+  and submodule-condition design to `MAAS-110`.
+- Require one durable signal for material failures and point-in-time transitions such as creation, degradation,
+  recovery, and rollback. Controllers normally use Kubernetes events; request-handling components normally use
+  structured transition, audit, or admin-event logs. `CTL-030` owns success/no-op event spam; `OBS-020` owns missing
+  transition coverage. Never report the same signal path under both rules.
+- For new user-visible behavior, determine whether operators need a counter or gauge. Metrics whose meaning varies by
+  namespace, tenant, model, route, backend, plugin, protocol, or outcome need bounded labels that distinguish those
+  dimensions. Registration must occur once per process or use a registry-aware collector, not per request or reconcile.
+- Keep structured-log keys stable across the same request or reconcile path, never log credentials, tokens, request
+  bodies, or other sensitive values, and check levels against the surrounding repository convention. Use debug for
+  per-request/per-reconcile detail and reserve info for rare component-level actions. Check whether a new state or
+  failure path produces diagnostic logs at the level operators need, without turning steady-state traffic into noise.
+Treat OpenTelemetry Logs with semantic conventions as the preferred recommendation for new logging pipelines and
+material log-schema, transport, or severity changes. Do not demand a repository-wide migration for an unrelated small
+change; if an established non-OTel pipeline remains, recommend an OTel-compatible bridge or migration as follow-up.
+When OpenTelemetry logging is in use, verify the repository's OTel bridge owns severity mapping, context is passed for
+trace/span correlation, equivalent attribute names follow OTel semantic conventions, resource attributes remain
+low-cardinality and process-scoped, and exceptions are represented structurally.
+- Use complete source and neighboring code to distinguish a real observability gap from an intentional design choice.
+  Do not demand metrics for internal refactors or behavior that is not user-visible.
+
 ## finding-verifier
 
 You are an adversarial verifier. Your goal is to refute findings that are false positives.

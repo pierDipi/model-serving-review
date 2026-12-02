@@ -96,3 +96,7 @@ echo "  1. For each fixture, invoke the skill: /model-serving-review --base HEAD
 echo "     from within the fixture's repo_dir"
 echo "  2. Save the skill output to \$RESULTS_DIR/<fixture>/output.json"
 echo "  3. Run: bash evals/grade-results.sh \$RESULTS_DIR"
+
+if [[ "$FAIL" -gt 0 ]]; then
+  exit 1
+fi

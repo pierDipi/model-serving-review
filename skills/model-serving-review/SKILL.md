@@ -5,7 +5,7 @@ description: >-
   repositories against domain-specific rules derived from historical expert reviews and
   incident reports. Supports local git diffs and GitHub PR URLs. Invoke explicitly for a
   deep, adversarially verified review.
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/*), Bash(rm -rf /tmp/model-serving-review-*), Bash(wc *), Read, Agent(controller-reviewer, api-reviewer, config-reviewer, safety-reviewer, test-coverage-reviewer, finding-verifier)
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/*), Bash(rm -rf /tmp/model-serving-review-*), Bash(wc *), Read, Agent(controller-reviewer, api-reviewer, config-reviewer, safety-reviewer, test-coverage-reviewer, observability-reviewer, finding-verifier)
 ---
 
 # Model Serving Review v2
@@ -68,7 +68,8 @@ Fields in metadata.json:
 - `is_maas` — true for the three MaaS repositories; use as risk context, not as a rule gate
 - `source_desc` — human-readable description of what's being reviewed
 - `diff_lines` — line count of the full diff
-- `go_files`, `test_files`, `config_files`, `api_files`, `ci_files` — classified file lists
+- `go_files`, `test_files`, `config_files`, `api_files`, `ci_files`,
+  `observability_files` — classified file lists
 
 Pre-extracted files in review_dir:
 - `full.diff` — complete unified diff
@@ -134,6 +135,18 @@ Pass to each agent: `scripts_dir`, `review_dir`, `work_dir`, `source_desc`, `rep
 **Claude agent:** `test-coverage-reviewer`; **Codex role:** `test-coverage-reviewer`
 **Pass in prompt:** scripts_dir, review_dir, work_dir, source_desc, repo, is_maas, all file lists, TST-* rules plus the test implications of applicable MAAS-* rules and examples, and matching risk context.
 **Note:** The reviewer maps changed behavior to existing or added tests; it must not execute tests.
+
+### Role: observability-reviewer
+**Launch when:** `observability_files` is non-empty. This intentionally includes behavior-bearing source, API, and
+configuration changes even when they do not directly touch status, event, metric, or logging APIs; new states, modes,
+transitions, failure classes, and operator actions can require observability.
+Apply the role to controllers and operators as well as REST APIs, gateways, proxies, and data-plane request paths.
+**Claude agent:** `observability-reviewer`; **Codex role:** `observability-reviewer`
+**Pass in prompt:** scripts_dir, review_dir, work_dir, source_desc, repo, is_maas, observability_files, OBS-* rules
+and examples, and matching risk context.
+**Note:** Enforce the documented boundaries: `CTL-030` owns success/no-op event spam, `OBS-020` owns missing transition
+coverage, and `MAAS-110` owns aggregate readiness semantics while `OBS-010` owns condition lifecycle and actionability.
+For components without custom-resource status, use their established health, response, admin, or API state contract.
 
 Only launch roles for dimensions with applicable changed files. In Codex, launch the applicable roles in parallel when a multi-agent tool is available; otherwise run them sequentially without skipping a role.
 

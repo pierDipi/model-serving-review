@@ -87,6 +87,17 @@ Go binaries without CGO cannot use FIPS crypto. Static linking blocks OpenSSL. S
 non-FIPS algorithms.
 **Signal:** Any change to Dockerfiles, TLS cert generation, or HTTP client construction — verify FIPS compliance.
 
+### Production Observability
+
+Status conditions, health and response contracts, transition signals, metrics, and structured logs are the runtime
+interface for controllers, REST APIs, proxies, and data-plane components. Stale state, silent failures, aggregate
+metrics, or changing log keys can turn an actionable incident into a diagnosis delay even when eventual reconciliation
+or request handling succeeds.
+**Signal:** Changes to `SetCondition`, health/readiness or response contracts, `Recorder.Event`, Prometheus collectors,
+or service/controller log call sites need a complete state-transition and label/key review.
+For OpenTelemetry-backed logs, also check bridge-owned severity mapping, context-based trace correlation,
+semantic-convention attributes, low-cardinality resource attributes, and structured exception fields.
+
 ### Controller Startup Crashes (25 CrashLoopBackOff bugs)
 
 Top patterns: flag definition mismatch (5), FIPS/crypto init failure (4), missing CRD/webhook ordering (3), OOM from
@@ -126,6 +137,7 @@ Use `is_maas` from metadata as additional risk context only.
 | Gateway data-plane modes | ExtProc body/request/response modes, streaming behavior, plugin selection, internal-header removal, or credential mounts |
 | Tenant authorization | API-key, OIDC, subscription, tenant, and target-object decisions that are not bound in one authorization context |
 | Telemetry contracts | Monitor type, scrape port/protocol, TLS profile, NetworkPolicy, dashboard field, and meaningful metric assertions |
+| Production observability | Status-condition lifecycle, meaningful transition events, discriminating metric labels, and stable structured-log keys |
 | Platform compatibility | Disconnected image injection, platform discovery, OpenShift-only APIs, SCC/UID assumptions, TLS runtime validation, FIPS, multi-arch |
 | Upgrade convergence | Legacy status/manifest shapes, immutable selectors, operand-manifest flag compatibility, old-object cleanup, companion PRs |
 | API naming and validation | Kubernetes name semantics, conditional request fields, stale validation regexes, DNS/label boundaries, collision resistance |

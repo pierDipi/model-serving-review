@@ -1,7 +1,7 @@
 # Agents
 
 This plugin reviews the Model Serving family: KServe, odh-model-controller, Model-as-a-Service,
-and the AI gateway controller/operator repositories. It uses six specialized subagents, orchestrated by the skill in
+and the AI gateway controller/operator repositories. It uses seven specialized subagents, orchestrated by the skill in
 `skills/model-serving-review/SKILL.md`. Do not invoke them directly — the skill handles agent selection, prompt
 construction, and result aggregation. Repository metadata is risk context, not a rule gate; agents apply every rule
 whose behavior and file scope match the change.
@@ -20,7 +20,8 @@ User invokes $model-serving-review (Codex) or /model-serving-review (Claude Code
         │                           ├─ api-reviewer
         │                           ├─ config-reviewer
         │                           ├─ safety-reviewer
-        │                           └─ test-coverage-reviewer
+        │                           ├─ test-coverage-reviewer
+        │                           └─ observability-reviewer
         │
         ├─ Pass 2: Verification ────── finding-verifier (batches of ≤5)
         │
@@ -116,6 +117,28 @@ Reviews whether changed behavior has meaningful test coverage across source and 
 - New observable behavior (TST-070) — nontrivial API/controller transitions, webhooks, and configuration outputs have outcome-level tests
 - MaaS outcomes — authorization, cleanup, migration, gateway modes, telemetry, platform variants, and readiness are asserted by behavior, not object creation
 
+### observability-reviewer
+
+Reviews runtime behavior for controllers, REST APIs, gateways, proxies, and data-plane request paths. Observability
+needs are inferred from new states, modes, transitions, and failure paths, not only from direct observability API calls.
+
+**Rules:** OBS-*
+
+**Focus areas:**
+
+- State lifecycle (OBS-010) — meaningful outcomes use the component's state surface: Kubernetes conditions for custom
+  resources and health/readiness, response, admin, or API contracts for REST APIs, proxies, and data-plane components;
+  success or progression state is cleared or made false on failure, dependency loss, rollback, or disablement
+- Transition signal coverage (OBS-020) — material creation, failure, degradation, recovery, and rollback transitions
+  emit one durable signal; controllers use events, while request-handling components use structured transition, audit,
+  or admin-event logs; `CTL-030` separately owns success/no-op event spam
+- Metric contract (OBS-030) — user-visible behavior has needed counters or gauges, discriminating bounded labels for
+  request, routing, plugin, protocol, and outcome dimensions, and one-time registration
+- Structured logging (OBS-040) — stable keys for the same reconcile path, redacted credentials, and diagnostic evidence
+  at the appropriate debug/info/warning/error level, with sensitive request data redacted; OTel-backed logs preserve
+  bridge-owned severity mapping, context-based trace correlation, semantic attribute names, and structured exceptions
+  — OpenTelemetry Logs plus semantic conventions is the preferred recommendation for new or materially changed logging
+
 ### finding-verifier
 
 Adversarial verifier that attempts to refute findings from the review agents.
@@ -207,7 +230,11 @@ violations targeting specific rules and agents, then grades the skill's output a
 Coverage includes:
 
 - **Positive cases** — one fixture per rule, each planting a single known violation (e.g., `ctl-010-deep-nesting.sh`
-  tests that the controller-reviewer catches deep nesting)
+  tests that the controller-reviewer catches deep nesting, and `obs-010-stale-condition.sh` tests that the
+  observability-reviewer catches a stale success condition, and
+  `obs-010-unrecorded-state.sh` tests inference from a new state that does not directly touch status APIs)
+- **REST/proxy observability** — a fixture where a proxy request counter lacks routing and outcome labels
+- **OTel logging semantics** — a fixture where a proxy log bypasses bridge-owned severity, trace context, and exception fields
 - **Negative cases** — clean code that should produce zero or near-zero findings, testing false-positive resistance
 - **Integration cases** — multi-rule (3 violations in one file) and multi-dimension (changes spanning controller, API,
   and config) to verify all agents fire and findings combine correctly

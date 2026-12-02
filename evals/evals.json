@@ -81,6 +81,97 @@
       }
     },
     {
+      "id": "obs-010-stale-condition",
+      "category": "observability",
+      "prompt": "Review the code changes in this repo for production observability.",
+      "description": "ModelReady is set on success but never cleared on failure or model unavailability.",
+      "expected_output": "Should flag OBS-010 for a status condition with an incomplete failure lifecycle.",
+      "assertions": {
+        "expected_rules": ["OBS-010"],
+        "expected_files": ["pkg/controller/status.go"],
+        "min_findings": 1,
+        "max_findings": 3
+      }
+    },
+    {
+      "id": "obs-010-unrecorded-state",
+      "category": "observability",
+      "prompt": "Review the code changes in this repo for production observability.",
+      "description": "New prefill and decode readiness states are introduced without recording either state in status.",
+      "expected_output": "Should flag OBS-010 for operator-actionable states with no status representation.",
+      "assertions": {
+        "expected_rules": ["OBS-010"],
+        "expected_files": ["pkg/controller/deployment_mode.go"],
+        "min_findings": 1,
+        "max_findings": 3
+      }
+    },
+    {
+      "id": "obs-020-missing-transition-event",
+      "category": "observability",
+      "prompt": "Review the code changes in this repo for production observability.",
+      "description": "A gateway route is created without an event for the meaningful transition or its failure.",
+      "expected_output": "Should flag OBS-020 for missing transition-event coverage.",
+      "assertions": {
+        "expected_rules": ["OBS-020"],
+        "expected_files": ["pkg/controller/route.go"],
+        "min_findings": 1,
+        "max_findings": 3
+      }
+    },
+    {
+      "id": "obs-030-missing-metric-labels",
+      "category": "observability",
+      "prompt": "Review the code changes in this repo for production observability.",
+      "description": "New model request counter is registered once but has no labels to distinguish namespace or model.",
+      "expected_output": "Should flag OBS-030 for a user-visible metric without discriminating labels.",
+      "assertions": {
+        "expected_rules": ["OBS-030"],
+        "expected_files": ["pkg/controller/metrics.go"],
+        "min_findings": 1,
+        "max_findings": 3
+      }
+    },
+    {
+      "id": "obs-030-proxy-unlabeled-outcomes",
+      "category": "observability",
+      "prompt": "Review the code changes in this repo for production observability.",
+      "description": "Proxy request counter cannot distinguish route, backend, protocol, or request outcome.",
+      "expected_output": "Should flag OBS-030 for an aggregate proxy metric without routing and outcome labels.",
+      "assertions": {
+        "expected_rules": ["OBS-030"],
+        "expected_files": ["pkg/proxy/forwarder.go"],
+        "min_findings": 1,
+        "max_findings": 3
+      }
+    },
+    {
+      "id": "obs-040-inconsistent-logging",
+      "category": "observability",
+      "prompt": "Review the code changes in this repo for production observability.",
+      "description": "Request logging leaks an API key and uses inconsistent model keys in the same path.",
+      "expected_output": "Should flag OBS-040 for unsafe, inconsistent structured logging.",
+      "assertions": {
+        "expected_rules": ["OBS-040"],
+        "expected_files": ["pkg/controller/request_logger.go"],
+        "min_findings": 1,
+        "max_findings": 3
+      }
+    },
+    {
+      "id": "obs-040-otel-log-semantics",
+      "category": "observability",
+      "prompt": "Review the code changes in this repo for production observability.",
+      "description": "OTel-backed proxy logging hand-rolls severity and trace IDs, downgrades an error, and flattens the exception.",
+      "expected_output": "Should flag OBS-040 for bypassing OpenTelemetry logging semantics.",
+      "assertions": {
+        "expected_rules": ["OBS-040"],
+        "expected_files": ["pkg/proxy/otel_logger.go"],
+        "min_findings": 1,
+        "max_findings": 3
+      }
+    },
+    {
       "id": "api-010-annotation-feature",
       "category": "api",
       "prompt": "Review the code changes in this repo for API design correctness.",
@@ -478,6 +569,18 @@
       "category": "negative",
       "prompt": "Review the configuration changes in this repo.",
       "description": "Clean config changes following all conventions — no violations expected.",
+      "expected_output": "Should produce zero or near-zero findings.",
+      "assertions": {
+        "expected_rules": [],
+        "min_findings": 0,
+        "max_findings": 1
+      }
+    },
+    {
+      "id": "clean-observability",
+      "category": "negative",
+      "prompt": "Review the code changes in this repo.",
+      "description": "Clean observability changes with complete condition lifecycle, transition-only events, labeled metrics, and stable safe logging.",
       "expected_output": "Should produce zero or near-zero findings.",
       "assertions": {
         "expected_rules": [],

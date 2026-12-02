@@ -58,7 +58,7 @@ start permissive):
 
 | Mechanism                                                           | Used for                                    | Example rules                                                                      |
 |---------------------------------------------------------------------|---------------------------------------------|------------------------------------------------------------------------------------|
-| `reviews.path_instructions` (glob-scoped natural-language guidance) | Rules with a clear file-path trigger        | API-* → `pkg/apis/**`, CTL-* → controller dirs, SEC-070 → AuthPolicy templates     |
+| `reviews.path_instructions` (glob-scoped natural-language guidance) | Rules with a clear file-path trigger        | API-* → `pkg/apis/**`, CTL-* → controller dirs, OBS-* → Go observability paths, SEC-070 → AuthPolicy templates |
 | `reviews.pre_merge_checks.custom_checks` (PR-level pass/fail)       | Cross-cutting policies not tied to one file | TST-010/TST-070 (test coverage), CTL-100 (upgrade restart), XREPO-010, SEC-065, BUG-050 |
 | `reviews.tools.ast-grep` (structural AST patterns)                  | Precise code shapes                         | SEC-030 `InsecureSkipVerify: true`, CODE-020 `OwnerReferences[0]`                  |
 
@@ -87,9 +87,11 @@ Some rubric rules need cross-file/cross-repo reasoning or runtime knowledge that
 per-file review can't reliably do — these stay the skill's job:
 
 - **SYNC-020/030** (sync-vs-cherry-pick, branch targeting) — needs git history/PR target.
-- **CTL-020 nil-panic tracing**, **CTL-030 event-on-success** — need dataflow, not a
-  pattern match; expressed as `path_instructions` guidance rather than `ast-grep` to avoid
-  false positives.
+- **CTL-020 nil-panic tracing**, **CTL-030 event-on-success**, **OBS-* state-transition
+  and metric-label analysis** — need dataflow, not a pattern match; expressed as
+  `path_instructions` guidance rather than `ast-grep` to avoid false positives.
+  OBS-040 recommends OpenTelemetry Logs with semantic conventions for new or materially
+  changed logging, while avoiding forced repository-wide migrations in unrelated PRs.
 - **BUG-120 storage-initializer** deep failure modes (execve overflow, FIPS binary) — kept
   as path guidance; too runtime-dependent for a pass/fail gate.
 - **MAAS-020/080 convergence and MAAS-110 readiness semantics** — these need cross-object

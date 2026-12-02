@@ -61,6 +61,7 @@ EXPECTED_MAAS_RULES = {
         "MAAS-110",
     },
 }
+EXPECTED_OBS_RULES = {"OBS-010", "OBS-020", "OBS-030", "OBS-040"}
 CONFIDENTIAL_ISSUE = re.compile(r"\b(?:RHAI|RHOAIENG|INFERENG)-\d+\b")
 
 
@@ -179,6 +180,10 @@ def validate_config(directory: Path) -> None:
         missing = expected_rules - set(re.findall(r"\bMAAS-\d{3}\b", raw))
         if missing:
             fail(f"{config_path} is missing rule IDs: {', '.join(sorted(missing))}")
+
+    missing_obs = EXPECTED_OBS_RULES - set(re.findall(r"\bOBS-\d{3}\b", raw))
+    if missing_obs:
+        fail(f"{config_path} is missing rule IDs: {', '.join(sorted(missing_obs))}")
 
 
 def main() -> int:

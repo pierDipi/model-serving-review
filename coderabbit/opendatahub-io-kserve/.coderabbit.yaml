@@ -30,6 +30,14 @@ reviews:
     - "!**/testdata/**"
 
   path_instructions:
+    - path: "**/*.go"
+      instructions: |
+        Runtime observability (rubric OBS-*) for controllers, REST APIs, proxies, and data-plane paths. Apply when behavior introduces or changes a state, mode, transition, failure class, dependency, rollout phase, or operator action, even if no observability API is touched.
+        - OBS-010 (MUST): Meaningful outcomes and operator-actionable states need the component's established state surface — Kubernetes conditions for custom resources, or health/readiness, response, admin, or API state for request-handling components. Success state must be cleared or made false when the outcome becomes false.
+        - OBS-020 (MUST): Material creation, failure, degradation, recovery, and rollback transitions need one durable signal. Controllers use events; REST/proxy components use structured transition, audit, or admin-event logs. Do not flag missing signals for success/no-op paths; CTL-030 owns success/no-op event spam.
+        - OBS-030 (MUST): New user-visible behavior that operators need to distinguish requires a counter or gauge with bounded labels for namespace, tenant, model, route, backend, plugin, protocol, mode, or outcome where relevant; register metrics once.
+        - OBS-040 (MUST): Keep structured-log keys stable across the same request/reconcile path, never log credentials, tokens, request bodies, or other sensitive values, and capture new states/failure paths at the appropriate debug/info/warning/error level. Recommend OpenTelemetry Logs plus semantic conventions for new logging pipelines and material log-schema/transport/severity changes; do not demand an unrelated repository-wide migration. For OTel-backed logging, let the bridge own SeverityText/SeverityNumber, pass context for trace/span correlation, use semantic-convention attribute names, keep resource attributes low-cardinality/process-scoped, and log exceptions structurally.
+
     - path: "pkg/apis/**"
       instructions: |
         KServe API design (rubric API-*). Prioritize internal consistency with existing types in the same package, then k8s API conventions.

@@ -254,6 +254,11 @@ CONFIG_FILES=$(echo "$FILES" | grep -E '(^config/|^deployment/|^maas-api/deploy/
 API_FILES=$(echo "$FILES" | grep -E '(^api/|^pkg/apis/|^maas-api/internal/|_types\.go$|_types_func\.go$|_lifecycle\.go$)' || true)
 CI_FILES=$(echo "$FILES" | grep -E '(^\.github/|^Makefile$|^hack/)' || true)
 
+# Observability is inferred from runtime behavior, not only direct condition/event/metric/log calls.
+# Exclude artifacts that do not define runtime behavior; when uncertain, keep the file for reviewer judgment.
+OBSERVABILITY_EXCLUDED_RE='(^test/|_test\.go$|\.md$|^docs/|^\.github/|(^|/)testdata/|(^|/)vendor/|zz_generated|\.pb\.go$|mock_[^/]*\.go$)'
+OBSERVABILITY_FILES=$(echo "$FILES" | grep -Ev "$OBSERVABILITY_EXCLUDED_RE" || true)
+
 # Fetch cross-repo reference files (small static files, always fetched)
 mkdir -p "$REVIEW_DIR/refs"
 curl -sfL "https://raw.githubusercontent.com/kubernetes/community/refs/heads/main/contributors/devel/sig-architecture/api-conventions.md" \
@@ -297,6 +302,7 @@ jq -n \
   --argjson config_files "$(to_json_array "$CONFIG_FILES")" \
   --argjson api_files "$(to_json_array "$API_FILES")" \
   --argjson ci_files "$(to_json_array "$CI_FILES")" \
+  --argjson observability_files "$(to_json_array "$OBSERVABILITY_FILES")" \
   '{
     scripts_dir: $scripts_dir,
     git_host: $git_host,
@@ -318,7 +324,8 @@ jq -n \
     test_files: $test_files,
     config_files: $config_files,
     api_files: $api_files,
-    ci_files: $ci_files
+    ci_files: $ci_files,
+    observability_files: $observability_files
   }' > "$REVIEW_DIR/metadata.json"
 
 # Output the path — the orchestrator reads this with the Read tool
