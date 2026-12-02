@@ -1,7 +1,9 @@
-# KServe Review Rubric
+# Model Serving Review Rubric
 
 Rules extracted from 1,219 review comments and 759 Jira bugs (156 Blocker/Critical)
-across kserve/kserve and opendatahub-io/kserve.
+across kserve/kserve and opendatahub-io/kserve, plus 2,476 Model-as-a-Service Jira
+issues and recent fix history from models-as-a-service, ai-gateway-controller, and
+ai-gateway-operator.
 Each rule has an ID, severity (MUST/SHOULD per RFC 2119), and applicability condition.
 
 ## API Design (API-*)
@@ -336,6 +338,102 @@ RHOAIENG-50322, Blockers); (6) versioned model path handling — can't download 
 RHOAIENG-34931); (7) ClusterStorageContainer manifest doesn't support multi-model download (RHOAIENG-57629); (8)
 downloads entire HF repo instead of required files (RHOAIENG-69346). For pod template hash stability of shell quoting
 and command strings, see CTL-100. (26 bugs, 9 Blockers)
+
+## Gateway & Operator Patterns (MAAS-*)
+
+These rules were distilled from Model-as-a-Service research in
+`opendatahub-io/models-as-a-service`, `opendatahub-io/ai-gateway-controller`, and
+`opendatahub-io/ai-gateway-operator`, but their subject matter is generic to controllers,
+gateways, tenant-facing APIs, and operators. Do not use repository identity to skip them.
+Apply them wherever the changed files or behavior match the rule's applicability
+condition. They are intentionally generic so security incidents can be reviewed without
+reproducing confidential details.
+
+**MAAS-010 | MUST | AuthPolicy, HTTPRoute, CEL, or identity-header changes**
+Treat routes, authorization rules, CEL/OPA expressions, and identity headers as one
+contract. Every path and identity signal must have an explicit allow or deny decision.
+Management endpoints must not inherit model-inference rules, and model inference must not
+fall through to an authn-only or weaker authorization path. Optional metadata and claims
+must be guarded; a missing value must produce an authorization failure, not a server
+error. Renaming or splitting a shared policy requires every status, ownership, and
+reconcile consumer to move in the same change.
+
+**MAAS-020 | MUST | Tenant, subscription, provider, or cleanup reconciliation**
+Terminating, missing, and failed parent states are distinct. Deletion and feature
+disablement must converge without requiring a parent to become active. Ownership checks
+must compare kind, namespace, name, and UID before deleting or transferring an object.
+Legacy objects must not remain after migration and create duplicate routes, endpoints, or
+policies. Controller-owned policies must be removed when their last referencing object is
+gone. Derived names must be bounded and collision-resistant.
+
+**MAAS-030 | MUST | RBAC, vendored manifests, overlays, or operator-owned roles**
+Every applied Role or ClusterRole must be checked against the permissions held by the
+identity that applies it. New watches, owner-reference mutation, status writes, and
+platform API reads each imply specific verbs. The same permission set must be present in
+every deployment path: base, ODH overlay, RHOAI overlay, xKS overlay, and vendored
+operator manifests. Platform-specific RBAC must be gated or removed on platforms where it
+does not apply. `resourceNames` and role subjects must match the names and namespaces
+actually rendered by the controller.
+
+**MAAS-040 | MUST | ExtProc, EnvoyFilter, payload-processing, or response-mode changes**
+Request and response body modes must match the active plugins and translation path.
+Response processing must be disabled when no response plugin is active, and streaming
+responses must not be buffered when progressive delivery is expected. Internal identity
+headers must be stripped or rejected before requests reach an external provider. Pre-auth
+and post-auth chains need distinct least-privilege RBAC, token-mount, and metrics-auth
+decisions. Metrics authentication and credential mounts must change together.
+
+**MAAS-050 | MUST | API-key, OIDC, subscription, or tenant authorization logic**
+Caller identity, subscription, tenant, and target object must be bound to the same
+authorization context. An API key or user identity must not act on an unrelated
+subscription or tenant. Empty groups, absent claims, and missing metadata are valid
+authorization states, not application failures. Cross-tenant access must fail closed.
+Management endpoints need their own explicit authorization path and must not reuse a
+model-only identity check.
+
+**MAAS-060 | MUST | ServiceMonitor, PodMonitor, metrics port, TLS profile, or telemetry changes**
+Monitor type, port, protocol, TLS profile, NetworkPolicy, and dashboard queries are one
+scrape contract. Replacing a monitor, port, or protocol requires cleanup of the previous
+object. Metrics tests must assert meaningful values, not merely object existence.
+User-facing limits and dashboard labels must be derived from the same backend field that
+enforces them.
+
+**MAAS-070 | MUST | Images, namespaces, RBAC, Routes, security contexts, or platform discovery**
+Disconnected clusters require operator-injected `RELATED_IMAGE_*` values or digest-pinned
+references; mutable tag-only defaults are not sufficient. OpenShift-only APIs, SCC
+behavior, Routes, namespace names, and RBAC must be behind platform discovery or overlays.
+`runAsNonRoot` needs an explicit UID only where the platform does not assign one. TLS
+versions and cipher lists must be runtime-validated before startup. Builds must retain
+FIPS and multi-arch coverage.
+
+**MAAS-080 | MUST | Upgrade, migration, immutable selectors, status-shape, or operand-version changes**
+Upgrades must read legacy status and manifest shapes. Immutable selectors require explicit
+migration or recreation. Manifests and operand images are different release clocks; a
+newer manifest must not assume every deployed binary understands a new flag. Migration
+must preserve user intent, verify ownership before cleanup, and remove old objects only
+after the replacement is ready. Companion PRs and vendored-manifest pins must move together.
+
+**MAAS-090 | MUST | API validation, request schemas, or name-reference changes**
+Validation must match Kubernetes semantics for the referenced resource type, including
+dotted DNS subdomains where they are valid. Test patterns should be read from the source
+marker or CRD rather than duplicated as a stale regex. Alternative filter fields need
+conditional requirements, not unconditional required fields. Tenant-derived names must
+respect DNS and label limits with collision-resistant bounded generation and boundary tests.
+
+**MAAS-100 | MUST | Watch predicates, informers, or reconcile filtering changes**
+Predicates must admit every user-visible field the reconcile reads, including annotations
+and labels that affect rendered output. Watches should be filtered to the fields consumed
+by the reconcile; status-only noise must not fan out to every object in a namespace. CRD
+and other metadata-only watches should use metadata informers. Renames must be checked at
+all call sites so cleanup paths remain compilable.
+
+**MAAS-110 | MUST | Status conditions, readiness, or per-submodule availability**
+Each submodule needs an independent readiness condition. Ready must mean the concrete
+serving or reconciliation contract is satisfied, not merely that an object was written.
+Terminating and missing parents need distinct reasons. Conditions are for continuous state;
+events are for meaningful transitions only. Issuer, dependency, and operand health should
+be represented in status when operators need it to distinguish startup, misconfiguration,
+and external failures.
 
 ## Code Quality (CODE-*)
 

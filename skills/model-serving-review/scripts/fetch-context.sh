@@ -130,6 +130,12 @@ else
 fi
 IS_ODH="false"
 [[ "$REPO" == *opendatahub* ]] && IS_ODH="true"
+IS_MAAS="false"
+case "$REPO" in
+  opendatahub-io/models-as-a-service|opendatahub-io/ai-gateway-controller|opendatahub-io/ai-gateway-operator)
+    IS_MAAS="true"
+    ;;
+esac
 
 LOCAL_BRANCH=$(git branch --show-current 2>/dev/null || echo "HEAD")
 DB=$(default_branch)
@@ -228,24 +234,24 @@ fi
 
 # Write per-dimension filtered diffs
 if [[ "$MODE" == "unstaged" ]]; then
-  git diff -- 'pkg/controller/' 'cmd/' > "$REVIEW_DIR/controller.diff" 2>/dev/null || true
-  git diff -- 'pkg/apis/' '*_types.go' '*_types_func.go' '*_lifecycle.go' > "$REVIEW_DIR/api.diff" 2>/dev/null || true
-  git diff -- 'config/' '*.yaml' '*.yml' 'params.env' ':!test/' ':!.github/' ':!docs/' > "$REVIEW_DIR/config.diff" 2>/dev/null || true
+  git diff -- 'pkg/controller/' 'pkg/tenant/' 'internal/controller/' 'maas-controller/pkg/controller/' 'maas-controller/pkg/platform/' 'maas-controller/pkg/reconciler/' 'cmd/' 'maas-api/cmd/' 'maas-discovery/cmd/' > "$REVIEW_DIR/controller.diff" 2>/dev/null || true
+  git diff -- 'pkg/apis/' 'api/' 'maas-api/internal/' '*_types.go' '*_types_func.go' '*_lifecycle.go' > "$REVIEW_DIR/api.diff" 2>/dev/null || true
+  git diff -- 'config/' 'deployment/' 'maas-api/deploy/' 'maas-controller/deploy/' '*.yaml' '*.yml' 'params.env' ':!test/' ':!.github/' ':!docs/' > "$REVIEW_DIR/config.diff" 2>/dev/null || true
 elif [[ "$MODE" == "staged" ]]; then
-  git diff --cached -- 'pkg/controller/' 'cmd/' > "$REVIEW_DIR/controller.diff" 2>/dev/null || true
-  git diff --cached -- 'pkg/apis/' '*_types.go' '*_types_func.go' '*_lifecycle.go' > "$REVIEW_DIR/api.diff" 2>/dev/null || true
-  git diff --cached -- 'config/' '*.yaml' '*.yml' 'params.env' ':!test/' ':!.github/' ':!docs/' > "$REVIEW_DIR/config.diff" 2>/dev/null || true
+  git diff --cached -- 'pkg/controller/' 'pkg/tenant/' 'internal/controller/' 'maas-controller/pkg/controller/' 'maas-controller/pkg/platform/' 'maas-controller/pkg/reconciler/' 'cmd/' 'maas-api/cmd/' 'maas-discovery/cmd/' > "$REVIEW_DIR/controller.diff" 2>/dev/null || true
+  git diff --cached -- 'pkg/apis/' 'api/' 'maas-api/internal/' '*_types.go' '*_types_func.go' '*_lifecycle.go' > "$REVIEW_DIR/api.diff" 2>/dev/null || true
+  git diff --cached -- 'config/' 'deployment/' 'maas-api/deploy/' 'maas-controller/deploy/' '*.yaml' '*.yml' 'params.env' ':!test/' ':!.github/' ':!docs/' > "$REVIEW_DIR/config.diff" 2>/dev/null || true
 else
-  git diff $DIFF_ARGS -- 'pkg/controller/' 'cmd/' > "$REVIEW_DIR/controller.diff" 2>/dev/null || true
-  git diff $DIFF_ARGS -- 'pkg/apis/' '*_types.go' '*_types_func.go' '*_lifecycle.go' > "$REVIEW_DIR/api.diff" 2>/dev/null || true
-  git diff $DIFF_ARGS -- 'config/' '*.yaml' '*.yml' 'params.env' ':!test/' ':!.github/' ':!docs/' > "$REVIEW_DIR/config.diff" 2>/dev/null || true
+  git diff $DIFF_ARGS -- 'pkg/controller/' 'pkg/tenant/' 'internal/controller/' 'maas-controller/pkg/controller/' 'maas-controller/pkg/platform/' 'maas-controller/pkg/reconciler/' 'cmd/' 'maas-api/cmd/' 'maas-discovery/cmd/' > "$REVIEW_DIR/controller.diff" 2>/dev/null || true
+  git diff $DIFF_ARGS -- 'pkg/apis/' 'api/' 'maas-api/internal/' '*_types.go' '*_types_func.go' '*_lifecycle.go' > "$REVIEW_DIR/api.diff" 2>/dev/null || true
+  git diff $DIFF_ARGS -- 'config/' 'deployment/' 'maas-api/deploy/' 'maas-controller/deploy/' '*.yaml' '*.yml' 'params.env' ':!test/' ':!.github/' ':!docs/' > "$REVIEW_DIR/config.diff" 2>/dev/null || true
 fi
 
 # Classify files
 GO_FILES=$(echo "$FILES" | grep -E '\.go$' | grep -v '_test\.go$' || true)
 TEST_FILES=$(echo "$FILES" | grep -E '(_test\.go$|^test/)' || true)
-CONFIG_FILES=$(echo "$FILES" | grep -E '(^config/|\.yaml$|\.yml$|kustomization|params\.env)' || true)
-API_FILES=$(echo "$FILES" | grep -E '(^pkg/apis/|_types\.go$|_types_func\.go$|_lifecycle\.go$)' || true)
+CONFIG_FILES=$(echo "$FILES" | grep -E '(^config/|^deployment/|^maas-api/deploy/|^maas-controller/deploy/|\.yaml$|\.yml$|kustomization|params\.env)' || true)
+API_FILES=$(echo "$FILES" | grep -E '(^api/|^pkg/apis/|^maas-api/internal/|_types\.go$|_types_func\.go$|_lifecycle\.go$)' || true)
 CI_FILES=$(echo "$FILES" | grep -E '(^\.github/|^Makefile$|^hack/)' || true)
 
 # Fetch cross-repo reference files (small static files, always fetched)
@@ -279,6 +285,7 @@ jq -n \
   --arg review_key "$REVIEW_KEY" \
   --arg repo "$REPO" \
   --arg is_odh "$IS_ODH" \
+  --arg is_maas "$IS_MAAS" \
   --arg branch "$LOCAL_BRANCH" \
   --arg source_desc "$SOURCE_DESC" \
   --arg work_dir "$WORK_DIR" \
@@ -300,6 +307,7 @@ jq -n \
     review_key: $review_key,
     repo: $repo,
     is_odh: ($is_odh == "true"),
+    is_maas: ($is_maas == "true"),
     branch: $branch,
     source_desc: $source_desc,
     work_dir: $work_dir,

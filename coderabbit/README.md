@@ -2,8 +2,9 @@
 
 These `.coderabbit.yaml` configs port the `model-serving-review` skill's rubric
 (`skills/model-serving-review/knowledge/review-rules.md` — derived from 1,219 review
-comments and 759 Jira bugs) into automated CodeRabbit PR review, so the same rules run
-on every pull request without invoking the skill manually.
+comments, 759 KServe/ODH Jira bugs, and 2,476 Model-as-a-Service Jira records) into
+automated CodeRabbit PR review, so the same rules run on every pull request without
+invoking the skill manually.
 
 The skill and CodeRabbit are complementary: the skill does deep, multi-agent,
 adversarially-verified review on demand; CodeRabbit gives lightweight always-on coverage
@@ -16,15 +17,26 @@ coderabbit/
 ├── opendatahub-io-kserve/      → copy to root of opendatahub-io/kserve
 │   ├── .coderabbit.yaml
 │   └── .coderabbit/ast-grep/rules/*.yml
-└── odh-model-controller/       → copy to root of opendatahub-io/odh-model-controller
+├── odh-model-controller/       → copy to root of opendatahub-io/odh-model-controller
+│   ├── .coderabbit.yaml
+│   └── .coderabbit/ast-grep/rules/*.yml
+├── models-as-a-service/        → copy to root of opendatahub-io/models-as-a-service
+│   ├── .coderabbit.yaml
+│   └── .coderabbit/ast-grep/rules/*.yml
+├── ai-gateway-controller/      → copy to root of opendatahub-io/ai-gateway-controller
+│   ├── .coderabbit.yaml
+│   └── .coderabbit/ast-grep/rules/*.yml
+└── ai-gateway-operator/        → copy to root of opendatahub-io/ai-gateway-operator
     ├── .coderabbit.yaml
     └── .coderabbit/ast-grep/rules/*.yml
 ```
 
-Two configs, not one: CodeRabbit reads `.coderabbit.yaml` from the **root of the repo
-being reviewed**, and the two repos differ in layout (`pkg/controller/**` vs
-`internal/controller/**`), rule applicability (SYNC-* overlay discipline is ODH-kserve
-only), and ownership (odh-model-controller owns the AuthPolicy templates).
+Five configs, not one: CodeRabbit reads `.coderabbit.yaml` from the **root of the repo
+being reviewed**, and the repositories differ in layout, ownership, and deployment paths.
+SYNC-* overlay discipline remains ODH-kserve-only; odh-model-controller owns the AuthPolicy
+templates; the three MaaS repositories carry the `MAAS-*` gateway, tenant, RBAC,
+platform, migration, and readiness checks where their file paths make those rules
+actionable.
 
 ## Deploying
 
@@ -57,8 +69,10 @@ Applied conventions:
 - **`pre_merge_checks` mode is per-check.** The highest-confidence, low-false-positive MUST
   rules are `error` (block merge, with `request_changes_workflow: true`): CTL-100/BUG-010
   upgrade-restart, SEC-065 AuthPolicy/HTTPRoute coverage, and BUG-050 RBAC-for-new-watches
-  (odh-model-controller). Judgment-heavy checks that need PR context stay `warning`
-  (TST-010, TST-070, XREPO-010, MIG-050/060) to avoid false-positive blocks. Note: `profile` (kept at
+  (odh-model-controller), plus MAAS-050 tenant-authorization and MAAS-030 RBAC symmetry
+  in the MaaS configs. Judgment-heavy checks that need PR context stay `warning`
+  (TST-010, TST-070, XREPO-010, MIG-050/060, and several MAAS platform/upgrade checks)
+  to avoid false-positive blocks. Note: `profile` (kept at
   `chill`) only tunes CodeRabbit's *built-in* commentary — it does not gate these grounded
   checks, which fire at any profile.
 - **`path_filters`** exclude generated/vendored code so review budget goes to real changes.
@@ -78,8 +92,21 @@ per-file review can't reliably do — these stay the skill's job:
   false positives.
 - **BUG-120 storage-initializer** deep failure modes (execve overflow, FIPS binary) — kept
   as path guidance; too runtime-dependent for a pass/fail gate.
+- **MAAS-020/080 convergence and MAAS-110 readiness semantics** — these need cross-object
+  and upgrade-state reasoning. The MaaS configs provide path guidance and warning-level PR
+  checks; the skill performs the verified convergence analysis.
 
 Run `/model-serving-review` for the full multi-agent, verified pass.
+
+## Local validation
+
+```bash
+make test-coderabbit
+```
+
+The validator parses every `.coderabbit.yaml` and ast-grep rule, checks required fields and
+modes, verifies referenced rule directories exist, rejects duplicate ast-grep IDs, and
+confirms that security-sensitive MaaS guidance contains no confidential issue identifiers.
 
 ## Extending
 

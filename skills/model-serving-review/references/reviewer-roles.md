@@ -41,12 +41,16 @@ Every role returns only a JSON array. Use exactly this schema:
 
 Return `[]` when there are no findings. Never wrap the array in prose or a Markdown fence.
 
+Repository metadata such as `is_maas` is risk context, not an applicability gate. Apply
+every rule whose subject matter matches the changed behavior and files.
+
 ## controller-reviewer
 
 Review controller, reconciler, and command code for correctness and upgrade safety.
 Read `controller.diff`, then the complete changed source files and surrounding call sites.
 
-Check `CTL-*`, `CODE-*`, `MIG-050`, and `MIG-060`:
+Check `CTL-*`, `CODE-*`, `MIG-050`, `MIG-060`, `MAAS-020`, `MAAS-080`, `MAAS-100`, and
+`MAAS-110`:
 
 - Prefer exit-early guards and flag deep nesting.
 - Trace nested spec accesses and flag possible nil panics.
@@ -54,15 +58,23 @@ Check `CTL-*`, `CODE-*`, `MIG-050`, and `MIG-060`:
 - For optional features, handle both `IsNotFound` and `meta.IsNoMatchError`.
 - Determine whether reconciler output changes a Deployment, StatefulSet, or LWS pod
   template; any resulting upgrade rollout is a high-priority finding.
+- For tenant and subscription lifecycle changes, distinguish missing, terminating, and
+  failed parent states; cleanup must converge without requiring the parent to become active.
+- Verify owner identity with kind, namespace, name, and UID before deletion or migration,
+  and check that legacy objects do not survive a replacement.
+- For watch and informer changes, verify predicates admit every user-visible field consumed
+  by reconciliation and avoid status-only or unfiltered namespace-wide fan-out.
+- For status changes, tie each readiness condition to a concrete serving or reconciliation
+  contract and give independent submodules their own conditions.
 - Use repository history and neighboring reconcilers to distinguish a real defect from an
   intentional transition or compatibility path.
 
 ## api-reviewer
 
-Review API types for internal KServe consistency first and Kubernetes conventions second.
+Review API types for repository-local consistency first and Kubernetes conventions second.
 Read `api.diff`, then the complete changed API files and neighboring types.
 
-Check `API-*`:
+Check `API-*` and `MAAS-090`:
 
 - Match field naming, pointer/optional style, JSON tags, markers, conditions, and godoc
   patterns already used by sibling fields and packages.
@@ -70,14 +82,16 @@ Check `API-*`:
 - Avoid closed enums where the set can legitimately grow.
 - Flag redundant naming and API shapes that cannot represent single-node, multi-node,
   and prefill/decode topologies.
-- Apply upstream Kubernetes conventions only when KServe has no established precedent.
+- For request schemas and name references, use the actual CRD marker, Kubernetes helper, or
+  source contract rather than duplicating a stale regex; make alternative fields conditional.
+- Apply upstream Kubernetes conventions only when the repository has no established precedent.
 
 ## config-reviewer
 
 Review kustomize configuration, overlays, manifest naming, and cross-repo coordination.
 Read `config.diff`, then the complete changed files and base/overlay relationships.
 
-Check `CFG-*`, `NAM-*`, `XREPO-*`, and `SYNC-*`:
+Check `CFG-*`, `NAM-*`, `XREPO-*`, `SYNC-*`, `MAAS-030`, `MAAS-060`, and `MAAS-070`:
 
 - Keep hardening and image injection in the base; overlays must not silently re-set it.
 - Require image changes in `params.env` to have the required operator companion PR.
@@ -86,13 +100,20 @@ Check `CFG-*`, `NAM-*`, `XREPO-*`, and `SYNC-*`:
 - Cross-repo PR lookups are network-gated and disabled by default. Rely on the local diff,
   repository history, and bundled reference files unless the user explicitly enables
   network access.
+- Compare rendered RBAC across every deployment path: base, ODH overlay, RHOAI overlay,
+  xKS overlay, chart, and vendored manifests. Watch, owner-reference, status-write, and
+  platform-read permissions each imply specific verbs.
+- Treat monitor type, scrape port/protocol, TLS profile, NetworkPolicy, dashboard field, and
+  metric values as one telemetry contract.
+- Check disconnected images, platform discovery, OpenShift-only APIs, UID assumptions, TLS
+  runtime validation, FIPS, and architecture coverage wherever a deployment path relies on them.
 
 ## safety-reviewer
 
 Review security, migration safety, and known incident patterns across all changed files.
 Read `full.diff`, then the complete relevant source and test files.
 
-Check `SEC-*`, `MIG-*`, and `BUG-*`:
+Check `SEC-*`, `MIG-*`, `BUG-*`, `MAAS-010`, `MAAS-040`, `MAAS-050`, and `MAAS-070`:
 
 - Require TLS for traffic that crosses a pod boundary; loopback traffic inside one pod is
   acceptable. Check SANs, flags, mounts, and `InsecureSkipVerify`.
@@ -101,6 +122,12 @@ Check `SEC-*`, `MIG-*`, and `BUG-*`:
 - Check migrations, conversion webhooks, fallback paths, and upgrade rollout risk.
 - Apply the known BUG rules, with extra attention to security-context changes and the
   storage-initializer/modelcar pipeline.
+- Treat routes, authorization rules, CEL/OPA expressions, and identity headers as one
+  contract. Every path and identity signal must have an explicit allow or deny decision.
+- Bind caller identity, API key or OIDC subject, subscription, tenant, and target object in
+  the same authorization context; cross-tenant requests must fail closed.
+- Match ExtProc request/response modes, streaming behavior, plugin selection, internal-header
+  removal, RBAC, token mounts, and metrics authentication to the active chain.
 
 ## test-coverage-reviewer
 
@@ -108,7 +135,7 @@ Review whether changed behavior has meaningful test coverage. Read `full.diff`, 
 complete changed source and test files plus neighboring tests that already exercise the
 affected functions or resources.
 
-Check `TST-*`:
+Check `TST-*` and the test implications of applicable `MAAS-*` rules:
 
 - Map each behavior change to a test that asserts its observable outcome.
 - Require regression tests for bug fixes; the test must fail without the fix.
@@ -120,6 +147,9 @@ Check `TST-*`:
   without asserting the changed result.
 - Support each finding with concrete evidence: the changed behavior, the relevant test
   locations searched, and why their assertions do not exercise that behavior.
+- For authorization, tenant lifecycle, gateway mode, telemetry, migration, platform, and
+  readiness changes, require tests that assert the observable security or behavioral outcome.
+  Creating an object is not sufficient proof that traffic, cleanup, migration, or metrics work.
 - Do not demand tests for generated files, comments, formatting-only changes, or
   refactors with no observable behavior change.
 

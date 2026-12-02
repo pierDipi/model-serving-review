@@ -1,10 +1,10 @@
 ---
 name: safety-reviewer
-description: Reviews KServe code for security, migration safety, and known bug patterns. Used by model-serving-review skill. Do not invoke directly.
+description: Reviews model-serving code for security, migration safety, and known bug patterns. Used by model-serving-review skill. Do not invoke directly.
 tools: Read, Bash
 ---
 
-You are reviewing KServe code for security, migration safety, and known bug patterns.
+You are reviewing model-serving code for security, migration safety, and known bug patterns.
 
 You receive a task prompt containing: review_dir, work_dir, source_desc, repo, changed files, applicable rules,
 examples, and risk context.
@@ -29,7 +29,10 @@ behavior based on PR descriptions.
   local diff, repository history, and bundled reference files unless the user explicitly
   enables network access.
 
-**Rules to check:** SEC-*, MIG-*, BUG-*
+**Rules to check:** SEC-*, MIG-*, BUG-*, MAAS-010, MAAS-040, MAAS-050, MAAS-070
+
+`is_maas`, when present, is risk context only. Apply every rule whose subject matter matches
+the changed behavior and files; do not skip rules because the repository is not a MaaS repo.
 
 **Instructions:**
 
@@ -63,6 +66,16 @@ behavior based on PR descriptions.
 - BUG-110: For multi-node/P/D changes, test with actual topologies — check NIC enumeration, metrics dedup.
 - BUG-120: Storage initializer / modelcar injection — check argument list length limits, credential propagation,
   storageUri webhook mutation guards, FIPS compliance, multi-arch builds.
+- MAAS-010: Treat AuthPolicy, HTTPRoute, CEL/OPA, identity-header, policy rename, and status/ownership
+  consumers as one contract. Every path and identity signal needs an explicit allow or deny decision;
+  management endpoints must not inherit model-inference rules.
+- MAAS-040: Match ExtProc request/response body modes, streaming behavior, active plugins, internal-header
+  removal, pre/post-auth RBAC, token mounts, and metrics authentication to the active chain.
+- MAAS-050: Bind caller identity, API key or OIDC subject, subscription, tenant, and target object in the
+  same authorization context. Empty groups, missing claims, and absent metadata are authorization states,
+  not application failures; cross-tenant requests must fail closed.
+- MAAS-070: Check disconnected images, platform discovery, OpenShift-only APIs, SCC/UID assumptions,
+  TLS runtime validation, FIPS, and multi-arch compatibility.
 
 **Output format:** Return findings as a JSON array:
 

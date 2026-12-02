@@ -1,5 +1,7 @@
 /.tokensave
 /.claude/.headroom_wrap_marker.json
+/.research/
 
 # Generated eval artifacts (fixtures, skill outputs, grades)
 /evals/results/
+/evals/__pycache__/

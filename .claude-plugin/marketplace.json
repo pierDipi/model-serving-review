@@ -5,13 +5,13 @@
     "email": "pdipilat@redhat.com"
   },
   "metadata": {
-    "description": "Domain-specific code review for KServe and odh-model-controller, powered by rules extracted from 1,200+ review comments and 342 Jira bugs.",
-    "version": "1.0.0"
+    "description": "Domain-specific code review for Model Serving and AI gateway repositories, powered by expert reviews and incident research.",
+    "version": "1.1.0"
   },
   "plugins": [
     {
       "name": "model-serving-review",
-      "description": "Review KServe and odh-model-controller code against domain-specific rules derived from expert review history. Works locally on git diffs or remote PR URLs. Uses specialized subagents for controller, API, config, safety, and test-coverage review with adversarial verification. Invoke: /model-serving-review [options | PR-URL]",
+      "description": "Review Model Serving and AI gateway code against domain-specific rules derived from expert review history. Works locally on git diffs or remote PR URLs. Uses specialized subagents for controller, API, config, safety, and test-coverage review with adversarial verification. Invoke: /model-serving-review [options | PR-URL]",
       "source": "./",
       "strict": false,
       "skills": [
@@ -25,7 +25,7 @@
         "./agents/test-coverage-reviewer.md",
         "./agents/finding-verifier.md"
       ],
-      "version": "1.0.0"
+      "version": "1.1.0"
     }
   ]
 }

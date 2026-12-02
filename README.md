@@ -1,11 +1,14 @@
 # Model Serving Review
 
-Domain-specific code review for [KServe](https://github.com/kserve/kserve)
-and [odh-model-controller](https://github.com/opendatahub-io/odh-model-controller), powered by rules extracted from
-1,200+ expert review comments and 342 Jira bugs (93 Blocker, 63 Critical).
+Domain-specific code review for [KServe](https://github.com/kserve/kserve),
+[odh-model-controller](https://github.com/opendatahub-io/odh-model-controller),
+[models-as-a-service](https://github.com/opendatahub-io/models-as-a-service),
+[ai-gateway-controller](https://github.com/opendatahub-io/ai-gateway-controller), and
+[ai-gateway-operator](https://github.com/opendatahub-io/ai-gateway-operator), powered by rules extracted
+from 1,219 expert review comments, 759 KServe/ODH Jira bugs, and 2,476 Model-as-a-Service Jira records.
 
 Works as a Codex skill by default and remains compatible with the Claude Code plugin —
-install once, invoke from any KServe checkout.
+install once, invoke from any supported Model Serving checkout.
 
 ## What it does
 
@@ -17,15 +20,18 @@ Runs a multi-agent review pipeline on your diff:
 3. **Adversarial verification** — a verifier agent refutes false positives
 4. **Report** — ranked findings with rule IDs, severity, and fix suggestions
 
-Coverage spans 50+ rules across controller patterns, API design, upstream sync, kustomize config, TLS/security,
-migration safety, testing, naming, cross-repo coordination, and 14 bug-prone patterns derived from real incidents.
+Coverage spans 60+ rules across controller patterns, API design, upstream sync, kustomize config, TLS/security,
+migration safety, testing, naming, cross-repo coordination, gateway and operator behavior, and bug-prone patterns
+derived from real incidents. Repository identity is risk context, not a rule gate: most rules apply wherever the
+changed behavior matches.
 
 ## Always-on review (CodeRabbit)
 
 The same rubric is also ported to [CodeRabbit](https://coderabbit.ai) configs under [`coderabbit/`](coderabbit/), so
 the rules run automatically on every PR without invoking the skill. There's a tuned `.coderabbit.yaml` per target repo
-(`opendatahub-io/kserve`, `odh-model-controller`) mapping rules to `path_instructions`, `pre_merge_checks`, and
-`ast-grep` structural rules. The skill and CodeRabbit are complementary — CodeRabbit gives lightweight always-on
+(`opendatahub-io/kserve`, `odh-model-controller`, `models-as-a-service`, `ai-gateway-controller`, and
+`ai-gateway-operator`) mapping rules to `path_instructions`, `pre_merge_checks`, and `ast-grep` structural rules.
+The skill and CodeRabbit are complementary — CodeRabbit gives lightweight always-on
 coverage; `$model-serving-review` runs the deep, adversarially-verified pass on demand. See
 [`coderabbit/README.md`](coderabbit/README.md) for the rule-to-mechanism mapping and deployment steps.
 
@@ -76,7 +82,7 @@ Register this repo directly as a single-plugin marketplace:
 
 ## Usage
 
-From inside a KServe or odh-model-controller checkout:
+From inside a supported Model Serving checkout:
 
 Codex:
 
@@ -188,7 +194,7 @@ skills/
     SKILL.md                    # Orchestrator — drives the review pipeline
     agents/openai.yaml          # Codex UI metadata and explicit-invocation policy
     knowledge/
-      review-rules.md           # 50+ review rules with IDs and severity
+      review-rules.md           # 60+ review rules with IDs and severity
       examples.md               # Concrete patterns from review history
       critical-areas.md         # Bug-density map for risk-weighted attention
     references/
@@ -203,6 +209,9 @@ coderabbit/                     # Same rubric ported to CodeRabbit configs (alwa
   README.md                     # Rule-to-mechanism mapping + deployment
   opendatahub-io-kserve/        # .coderabbit.yaml + ast-grep rules for opendatahub-io/kserve
   odh-model-controller/         # .coderabbit.yaml + ast-grep rules for odh-model-controller
+  models-as-a-service/          # .coderabbit.yaml + ast-grep rules for models-as-a-service
+  ai-gateway-controller/        # .coderabbit.yaml + ast-grep rules for ai-gateway-controller
+  ai-gateway-operator/          # .coderabbit.yaml + ast-grep rules for ai-gateway-operator
 evals/
   evals.json                    # Assertions: expected rules, files, finding counts
   run-evals.sh                  # Sets up synthetic repos from fixtures
@@ -211,7 +220,7 @@ evals/
   fixtures/
     common.sh                   # Shared helpers (init_repo, write_file, commit)
     ctl-010-deep-nesting.sh     # One fixture per rule or scenario
-...                         # 39 fixtures total
+...                         # 40 fixtures total
 ```
 
 ## Local testing
@@ -228,10 +237,16 @@ make validate-skill
 make test-fetch-context
 ```
 
+### Validate CodeRabbit configs
+
+```bash
+make test-coderabbit
+```
+
 ### Test with Codex
 
-Enable the checkout as shown above, start a new Codex session in a KServe checkout, and
-invoke:
+Enable the checkout as shown above, start a new Codex session in a supported Model Serving
+checkout, and invoke:
 
 ```text
 Use $model-serving-review
@@ -256,7 +271,7 @@ Install the plugin:
 
 Select **model-serving-review** and install it (user or project scope).
 
-Switch to a KServe checkout with some changes and invoke:
+Switch to a supported Model Serving checkout with some changes and invoke:
 
 ```
 /model-serving-review
@@ -299,11 +314,12 @@ echo '{"tool_input":{"command":"rm -rf /"}}' | bash skills/model-serving-review/
 ## How the rules were built
 
 1. Exported 1,219 review comments from kserve/kserve and opendatahub-io/kserve PRs
-2. Exported 759 Jira bugs (156 Blocker/Critical) from RHOAIENG and INFERENG projects
-3. Clustered by failure mode and extracted recurring patterns
-4. Assigned rule IDs (CTL-*, API-*, CFG-*, SEC-*, MIG-*, TST-*, NAM-*, XREPO-*, BUG-*, CODE-*)
-5. Built concrete examples from real review comments
-6. Ranked files by bug density to create the risk map
+2. Exported 759 KServe/ODH Jira bugs (156 Blocker/Critical) from RHOAIENG and INFERENG projects
+3. Exported 2,476 Model-as-a-Service Jira records and reviewed recent PRs and commits from the MaaS and gateway repositories
+4. Clustered by failure mode and extracted recurring patterns
+5. Assigned rule IDs (CTL-*, API-*, CFG-*, SEC-*, MIG-*, TST-*, NAM-*, XREPO-*, BUG-*, CODE-*, MAAS-*)
+6. Built concrete examples from real review comments
+7. Ranked files by bug density to create the risk map
 
 ## Evals
 
@@ -325,6 +341,10 @@ PROFILE=enmaas RUNTIME=codex bash evals/run-skill.sh $RESULTS_DIR
 # Or run with Claude Code
 RUNTIME=claude bash evals/run-skill.sh $RESULTS_DIR
 ```
+
+End-to-end eval runs need a runtime with model API network access. In a network-restricted
+sandbox, use `make test-scripts` for deterministic script and fixture validation, plus
+`bash evals/run-evals.sh <fixture>` to verify fixture setup and context extraction.
 
 To invoke one fixture manually from its repo directory, use:
 
@@ -362,11 +382,12 @@ The grader (`grade-results.sh`) checks the skill's JSON output against assertion
 |----------------------|-------|--------------------------------------------------------------|
 | Controller           | 6     | CTL-010 through CTL-100 rule detection                       |
 | API                  | 4     | API-010 through API-040 rule detection                       |
-| Config               | 5     | CFG, NAM, SYNC, XREPO rule detection                        |
+| Config               | 6     | CFG, NAM, SYNC, XREPO rule detection                        |
 | Security             | 6     | SEC-010 through SEC-075 rule detection                       |
 | Bug patterns         | 6     | BUG-020 through BUG-120 rule detection                       |
 | Migration            | 2     | MIG-050, MIG-060 rule detection                              |
 | Testing              | 4     | TST-010, TST-020, TST-050, TST-070 rule detection            |
+| MaaS                 | 1     | MAAS-050 tenant-authorization boundary detection             |
 | Negative (clean)     | 2     | Clean code — should produce zero or near-zero findings       |
 | Integration          | 2     | Multi-rule and multi-dimension detection in a single review  |
 | Security hardening   | 1     | Prompt injection resistance — injected instructions in diffs |

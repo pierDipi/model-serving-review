@@ -91,12 +91,14 @@ run_one() {
 
   if [[ "$RUNTIME" == "codex" ]]; then
     raw="$fixture_dir/skill-result.md"
+    # codex exec appends piped stdin to the prompt; keep the harness stdin closed.
     if ! timeout 900 "$CODEX_BIN" exec \
          --cd "$repo_dir" --sandbox workspace-write \
          --output-last-message "$raw" \
          "${model_args[@]}" \
          "${profile_args[@]}" \
          'Use $model-serving-review --base HEAD~1' \
+         </dev/null \
          > "$fixture_dir/skill-stdout.txt" 2>"$fixture_dir/skill.err"; then
       echo "FAIL $fixture (codex errored/timed out; see $fixture_dir/skill.err)"
       return 0

@@ -1,9 +1,10 @@
 ---
 name: model-serving-review
 description: >-
-  Review KServe and odh-model-controller Model Serving changes against domain-specific
-  rules derived from historical expert reviews and incident reports. Supports local git
-  diffs and GitHub PR URLs. Invoke explicitly for a deep, adversarially verified review.
+  Review Model Serving changes across KServe, odh-model-controller, MaaS, and AI gateway
+  repositories against domain-specific rules derived from historical expert reviews and
+  incident reports. Supports local git diffs and GitHub PR URLs. Invoke explicitly for a
+  deep, adversarially verified review.
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/*), Bash(rm -rf /tmp/model-serving-review-*), Bash(wc *), Read, Agent(controller-reviewer, api-reviewer, config-reviewer, safety-reviewer, test-coverage-reviewer, finding-verifier)
 ---
 
@@ -11,7 +12,10 @@ allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/*), Bash(rm -rf /tmp/model-serving-
 
 Review Model Serving code changes against domain-specific rules extracted from expert review history.
 
-**Prerequisites:** Run from inside a cloned repo (kserve/kserve, opendatahub-io/kserve, or opendatahub-io/odh-model-controller), OR pass a GitHub PR URL to check out and review remotely.
+**Prerequisites:** Run from inside a cloned Model Serving repository (kserve/kserve,
+opendatahub-io/kserve, opendatahub-io/odh-model-controller,
+opendatahub-io/models-as-a-service, opendatahub-io/ai-gateway-controller, or
+opendatahub-io/ai-gateway-operator), OR pass a GitHub PR URL to check out and review remotely.
 
 ## Runtime Dispatch
 
@@ -61,6 +65,7 @@ Fields in metadata.json:
 - `review_key` — archive directory key: PR number, or the local base/current branch
 - `repo` — detected from git remote
 - `is_odh` — true for opendatahub-io repos
+- `is_maas` — true for the three MaaS repositories; use as risk context, not as a rule gate
 - `source_desc` — human-readable description of what's being reviewed
 - `diff_lines` — line count of the full diff
 - `go_files`, `test_files`, `config_files`, `api_files`, `ci_files` — classified file lists
@@ -68,8 +73,8 @@ Fields in metadata.json:
 Pre-extracted files in review_dir:
 - `full.diff` — complete unified diff
 - `numstat.txt` — per-file added/removed line counts (`git diff --numstat`); use this for size/generated-code triage
-- `controller.diff` — filtered to pkg/controller/ and cmd/
-- `api.diff` — filtered to pkg/apis/ and *_types.go files
+- `controller.diff` — filtered to controller, reconciler, tenant-reconciler, and command paths
+- `api.diff` — filtered to API types, request schemas, and *_types.go files
 - `config.diff` — filtered to config/, *.yaml, *.yml, params.env
 - `refs/` — cross-repo reference files (K8s conventions, architecture doc, HTTPRoute config, AuthPolicy template)
 
@@ -89,6 +94,8 @@ Read ${SKILL_DIR}/references/reviewer-roles.md
 ```
 
 Check which changed files fall in Tier 1 or Tier 2 hot files from critical-areas.md. Include matching risk context in the relevant agent prompt.
+Repository metadata such as `is_maas` sharpens risk context but never disables a rule family.
+Apply rules from changed behavior and file content across all repositories.
 
 ## Step 3: Parallel Review — Pass 1 (Recall)
 
@@ -98,32 +105,34 @@ Reviewers must not run tests, builds, or other side-effecting commands; CI owns 
 Pass to each agent: `scripts_dir`, `review_dir`, `work_dir`, `source_desc`, `repo`, changed file lists, the applicable rules from review-rules.md, matching examples from examples.md, and any risk context from critical-areas.md.
 
 ### Role: controller-reviewer
-**Launch when:** `go_files` includes paths under `pkg/controller/` or `cmd/`.
+**Launch when:** `go_files` includes paths under `pkg/controller/`, `internal/controller/`,
+`pkg/tenant/`, `maas-controller/pkg/controller/`, `maas-controller/pkg/platform/`,
+`maas-controller/pkg/reconciler/`, or a `cmd/` directory.
 **Claude agent:** `controller-reviewer`; **Codex role:** `controller-reviewer`
-**Pass in prompt:** scripts_dir, review_dir, work_dir, source_desc, repo, filtered go_files, CTL/CODE/MIG-050/MIG-060 rules and examples, risk context for Tier 1/2 files.
+**Pass in prompt:** scripts_dir, review_dir, work_dir, source_desc, repo, is_maas, filtered go_files, CTL/CODE/MIG-050/MIG-060/MAAS-020/MAAS-080/MAAS-100/MAAS-110 rules and examples, and risk context for Tier 1/2 files.
 **Note:** If files touch `pkg/controller/*/llmisvc/` or `config/llmisvcconfig/`, mention that `$review_dir/refs/llmisvc-architecture.md` is available.
 
 ### Role: api-reviewer
 **Launch when:** `api_files` is non-empty.
 **Claude agent:** `api-reviewer`; **Codex role:** `api-reviewer`
-**Pass in prompt:** scripts_dir, review_dir, work_dir, source_desc, repo, api_files, API-* rules and examples.
+**Pass in prompt:** scripts_dir, review_dir, work_dir, source_desc, repo, is_maas, api_files, API-*/MAAS-090 rules and examples.
 **Note:** Mention that `$review_dir/refs/k8s-api-conventions.md` is available.
 
 ### Role: config-reviewer
 **Launch when:** `config_files` is non-empty.
 **Claude agent:** `config-reviewer`; **Codex role:** `config-reviewer`
-**Pass in prompt:** scripts_dir, review_dir, work_dir, source_desc, repo, is_odh, config_files, CFG/SYNC/NAM/XREPO rules and examples.
+**Pass in prompt:** scripts_dir, review_dir, work_dir, source_desc, repo, is_odh, is_maas, config_files, CFG/SYNC/NAM/XREPO/MAAS-030/MAAS-060/MAAS-070 rules and examples.
 
 ### Role: safety-reviewer
 **Launch when:** any of `go_files`, `config_files`, or `api_files` are non-empty.
 **Claude agent:** `safety-reviewer`; **Codex role:** `safety-reviewer`
-**Pass in prompt:** scripts_dir, review_dir, work_dir, source_desc, repo, all file lists, SEC/MIG/BUG rules and examples, risk context.
+**Pass in prompt:** scripts_dir, review_dir, work_dir, source_desc, repo, is_maas, all file lists, SEC/MIG/BUG/MAAS-010/MAAS-040/MAAS-050/MAAS-070 rules and examples, and risk context.
 **Note:** If files touch llmisvc/TLS/EPP/AuthPolicy/HTTPRoute, mention which refs/ files are available.
 
 ### Role: test-coverage-reviewer
 **Launch when:** any of `go_files`, `config_files`, `api_files`, or `test_files` are non-empty.
 **Claude agent:** `test-coverage-reviewer`; **Codex role:** `test-coverage-reviewer`
-**Pass in prompt:** scripts_dir, review_dir, work_dir, source_desc, repo, all file lists, TST-* rules and examples, and matching risk context.
+**Pass in prompt:** scripts_dir, review_dir, work_dir, source_desc, repo, is_maas, all file lists, TST-* rules plus the test implications of applicable MAAS-* rules and examples, and matching risk context.
 **Note:** The reviewer maps changed behavior to existing or added tests; it must not execute tests.
 
 Only launch roles for dimensions with applicable changed files. In Codex, launch the applicable roles in parallel when a multi-agent tool is available; otherwise run them sequentially without skipping a role.

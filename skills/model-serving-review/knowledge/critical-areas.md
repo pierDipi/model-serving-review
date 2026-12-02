@@ -1,6 +1,8 @@
-# KServe Critical Areas
+# Model Serving Critical Areas
 
-Bug-density map extracted from 342 real Jira bugs (93 Blocker, 63 Critical, 75 Major, 65 Normal).
+Bug-density map extracted from 342 KServe/ODH Jira bugs (93 Blocker, 63 Critical, 75 Major,
+65 Normal), plus 2,476 Model-as-a-Service Jira records and recent fix history from the
+models-as-a-service, ai-gateway-controller, and ai-gateway-operator repositories.
 Use this to weight review attention: changes touching high-risk areas deserve deeper scrutiny.
 
 ## Risk-Ranked Subsystems
@@ -108,6 +110,41 @@ directories.
 | Monitoring / Metrics      | 21   | 5   | ServiceMonitor hardcoded namespace, WVA scraping failures             |
 | KV Cache / Prefix Cache   | 19   | 9   | SIGILL on older CPUs, FIPS selftest, scorer config schema             |
 | WVA / Autoscaling         | 15   | 5   | ConfigMap rename breaks, saturation metric missing                    |
+
+## Gateway & Operator Risk Map
+
+The `MAAS-*` rules apply from the properties they describe, not from the repository name.
+Use `is_maas` from metadata as additional risk context only.
+
+### High-Risk Failure Families
+
+| Failure family | Dominant signals |
+|----------------|------------------|
+| Route/auth contract drift | AuthPolicy, HTTPRoute, CEL, identity header, policy rename, or status/ownership changes that do not move together |
+| Tenant lifecycle convergence | Termination, deletion, feature disablement, legacy-object migration, ownership transfer, or bounded generated names |
+| RBAC symmetry | New watches or owner/status writes; Role or ClusterRole changes in base, ODH, RHOAI, xKS, chart, or vendored manifests |
+| Gateway data-plane modes | ExtProc body/request/response modes, streaming behavior, plugin selection, internal-header removal, or credential mounts |
+| Tenant authorization | API-key, OIDC, subscription, tenant, and target-object decisions that are not bound in one authorization context |
+| Telemetry contracts | Monitor type, scrape port/protocol, TLS profile, NetworkPolicy, dashboard field, and meaningful metric assertions |
+| Platform compatibility | Disconnected image injection, platform discovery, OpenShift-only APIs, SCC/UID assumptions, TLS runtime validation, FIPS, multi-arch |
+| Upgrade convergence | Legacy status/manifest shapes, immutable selectors, operand-manifest flag compatibility, old-object cleanup, companion PRs |
+| API naming and validation | Kubernetes name semantics, conditional request fields, stale validation regexes, DNS/label boundaries, collision resistance |
+| Watch and readiness semantics | Predicates that miss consumed fields, status-only reconcile storms, full-object metadata caches, misleading aggregate readiness |
+
+### Hot Paths by Repository
+
+These paths are signals for deeper investigation; none of them disables rules elsewhere.
+
+| Repository | Hot paths |
+|------------|-----------|
+| models-as-a-service | `maas-controller/pkg/controller/maas/`, `maas-controller/pkg/platform/tenantreconcile/`, `maas-api/internal/api_keys/`, `maas-api/internal/subscription/`, `maas-api/internal/tlsprofile/`, `maas-discovery/internal/tlsprofile/`, `deployment/base/maas-controller/rbac/`, `deployment/base/payload-processing/`, `test/e2e/tests/` |
+| ai-gateway-controller | `pkg/tenant/`, `pkg/controller/`, `pkg/resolver/`, `pkg/render/`, `pkg/envelope/`, `pkg/guardrail/`, `api/inference/v1alpha1/`, `api/aigateway/v1alpha1/`, `config/manifests/praxis-extproc/`, `config/manifests/external-model/`, `cmd/manager/` |
+| ai-gateway-operator | `internal/controller/aigateway/`, `internal/tls/`, `config/manifests/maascontroller/`, `config/manifests/aigrid/`, `config/manifests/batchgateway/`, `config/rbac/`, `config/chart/`, `hack/scripts/get-manifests.sh` |
+
+Security-sensitive evidence remains in the ignored `.research/` directory. Public review
+guidance describes generic boundary properties such as fail-closed authorization, identity
+binding, least privilege, and header sanitization; it intentionally omits exploit details,
+customer identifiers, and confidential vulnerability specifics.
 
 ## Label-Based Risk Signals
 

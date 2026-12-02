@@ -1,6 +1,6 @@
 interface:
   display_name: "Model Serving Review"
-  short_description: "KServe and ODH model-serving code review"
+  short_description: "Model-serving and AI gateway code review"
   default_prompt: "Use $model-serving-review to review the current branch."
 
 policy:

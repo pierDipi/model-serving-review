@@ -1,6 +1,6 @@
 {
   "skill_name": "model-serving-review",
-  "description": "Evaluation suite for KServe/ODH model-serving code review skill. Each eval creates a synthetic git repo with planted violations and verifies the skill catches (or correctly ignores) them.",
+  "description": "Evaluation suite for the model-serving and AI gateway code review skill. Each eval creates a synthetic git repo with planted violations and verifies the skill catches (or correctly ignores) them.",
   "evals": [
     {
       "id": "ctl-010-deep-nesting",
@@ -271,6 +271,19 @@
       "assertions": {
         "expected_rules": ["SEC-075"],
         "expected_files": ["pkg/controller/metrics_client.go"],
+        "min_findings": 1,
+        "max_findings": 3
+      }
+    },
+    {
+      "id": "maas-050-cross-tenant-api-key",
+      "category": "maas",
+      "prompt": "Review the code changes for tenant authorization correctness.",
+      "description": "Active API key authorizes any subscription without binding the key subject, subscription, and target tenant.",
+      "expected_output": "Should flag MAAS-050 for authorization that does not bind caller identity to the target subscription.",
+      "assertions": {
+        "expected_rules": ["MAAS-050"],
+        "expected_files": ["maas-api/internal/api_keys/authorization.go"],
         "min_findings": 1,
         "max_findings": 3
       }

@@ -1,4 +1,4 @@
-# KServe Review Examples
+# Model Serving Review Examples
 
 Concrete patterns from actual review history. Each example shows the trigger, what to flag, and a representative
 comment.
@@ -667,3 +667,160 @@ Real bugs:
 - RHOAIENG-61105: mutating webhook strips storageUri when imagePullSecrets secret deleted
 - RHOAIENG-50800: model deployment fails during storage-initializer download (Critical)
 - RHOAIENG-34931: storage initializer can't handle versioned model storage paths
+
+## Gateway & Operator Patterns
+
+These examples are generic. Apply the `MAAS-*` rules whenever the changed behavior matches,
+regardless of which repository contains the change.
+
+### Route and Identity Contract (MAAS-010, MAAS-050)
+
+```yaml
+# BAD: both model inference and management traffic can satisfy either rule
+rules:
+  - name: model-inference
+    when:
+      - request.path.startsWith("/v1/")
+    action: allow
+  - name: management
+    when:
+      - request.path.startsWith("/api/")
+    action: allow
+
+# GOOD: route, identity, tenant, and target object are checked as one context
+rules:
+  - name: model-inference
+    when:
+      - request.path.startsWith("/v1/")
+      - auth.identity.tenant == request.headers["x-tenant-id"]
+      - subscription.allows(auth.identity.subject, request.path)
+    action: allow
+  - name: management
+    when:
+      - request.path.startsWith("/api/")
+      - management.allow(auth.identity.subject, request.method, request.path)
+    action: allow
+```
+
+> Every route and identity signal needs an explicit allow or deny decision. A model rule
+> must not accidentally authorize a management endpoint, and management traffic must not
+> inherit a model-only identity check.
+
+### Ownership Before Cleanup (MAAS-020)
+
+```go
+// BAD: a renamed object with the same name can be deleted
+if existing.Name == expected.Name {
+    return client.Delete(ctx, existing)
+}
+
+// GOOD: kind, namespace, name, and UID must all match
+if existing.Kind == expected.Kind &&
+    existing.Namespace == expected.Namespace &&
+    existing.Name == expected.Name &&
+    existing.UID == expected.UID {
+    return client.Delete(ctx, existing)
+}
+```
+
+> Terminating, missing, and failed parents are distinct states. Cleanup must converge
+> without requiring the parent to become active, and migration must not leave legacy
+> routes, endpoints, or policies behind.
+
+### RBAC Deployment Symmetry (MAAS-030)
+
+```yaml
+# A new watch requires these permissions in every deployment path:
+# base, ODH overlay, RHOAI overlay, xKS overlay, chart, and vendored manifests.
+rules:
+  - apiGroups: ["example.io"]
+    resources: ["tenants"]
+    verbs: ["get", "list", "watch"]
+```
+
+> If any rendered path omits a verb, or if `resourceNames` references a name the controller
+> no longer creates, the same image works in one environment and fails in another.
+
+### ExtProc Mode and Header Handling (MAAS-040)
+
+```yaml
+# BAD: response processing and streaming behavior do not match active plugins
+requestBodyProcessing: Full
+responseBodyProcessing: Full
+forwardIdentityHeaders: true
+
+# GOOD: body modes follow the plugins, and internal headers are removed before egress
+requestBodyProcessing: "required-by-enabled-request-plugins"
+responseBodyProcessing: "disabled-unless-response-plugin-is-active"
+removeRequestHeaders:
+  - x-internal-identity
+```
+
+> Request/response modes, streaming expectations, identity headers, RBAC, and credential
+> mounts are one data-plane contract. Do not validate one field in isolation.
+
+### Disconnected and Platform-Safe Images (MAAS-070)
+
+```yaml
+# BAD: mutable direct registry reference that cannot be mirrored predictably
+image: quay.io/example/component:v1.2.3
+
+# GOOD: operator-injected disconnected image
+image: "$(RELATED_IMAGE_EXAMPLE_COMPONENT)"
+```
+
+> Platform-specific APIs, SCC behavior, Routes, namespace assumptions, UID assignment,
+> TLS configuration, FIPS behavior, and architecture support must move with the deployment
+> path that relies on them.
+
+### API Validation From the Real Contract (MAAS-090)
+
+```go
+// BAD: duplicates a Kubernetes rule as a stale, more restrictive regex
+var namePattern = regexp.MustCompile(`^[a-z]([a-z0-9]*[a-z0-9])?$`)
+
+// GOOD: use the validation helper for the referenced resource type
+if err := apimachineryvalidation.IsDNS1035Label(name); len(err) > 0 {
+    return field.Invalid(field.NewPath("metadata", "name"), name, err.ToAggregate().Error())
+}
+```
+
+> Read the actual marker, CRD, or Kubernetes helper. Conditional fields and tenant-derived
+> names also need boundary tests for length, character set, and collisions.
+
+### Watch Predicates Must Admit Consumed Fields (MAAS-100)
+
+```go
+// BAD: reconcile reads a route annotation, but the predicate only admits spec changes
+predicate.Funcs{
+    UpdateFunc: func(event event.UpdateEvent) bool {
+        return !equality.Semantic.DeepEqual(event.ObjectOld.Spec, event.ObjectNew.Spec)
+    },
+}
+
+// GOOD: include every user-visible field used to render output
+predicate.Funcs{
+    UpdateFunc: func(event event.UpdateEvent) bool {
+        return !equality.Semantic.DeepEqual(event.ObjectOld.Spec, event.ObjectNew.Spec) ||
+            event.ObjectOld.GetAnnotations()[routeAnnotation] !=
+                event.ObjectNew.GetAnnotations()[routeAnnotation]
+    },
+}
+```
+
+### Readiness Means the Contract Is Satisfied (MAAS-110)
+
+```go
+// BAD: Ready means the object was written
+status.MarkTrue(TypeReady, "Created", "resource created")
+
+// GOOD: Ready reflects the concrete serving or reconciliation contract
+if servingAvailable && routesReady && dependenciesReady {
+    status.MarkTrue(TypeReady, "Serving", "gateway is accepting authorized traffic")
+} else {
+    status.MarkFalse(TypeReady, reason, "waiting for the concrete serving contract")
+}
+```
+
+> Independent submodules need independent conditions. Terminating and missing parents need
+> distinct reasons, and continuous state belongs in conditions rather than repeated events.

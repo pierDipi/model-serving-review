@@ -1,0 +1,151 @@
+# yaml-language-server: $schema=https://storage.googleapis.com/coderabbit_public_assets/schema.v2.json
+#
+# .coderabbit.yaml - opendatahub-io/ai-gateway-operator
+#
+# Generated from the model-serving-review rubric. Rule IDs map to
+# skills/model-serving-review/knowledge/review-rules.md.
+#
+# Deployment: copy this file and the .coderabbit/ directory to the repository root
+# on the default branch.
+language: en-US
+reviews:
+  profile: chill
+  request_changes_workflow: true
+  high_level_summary: true
+  poem: false
+  review_status: true
+
+  path_filters:
+    - "!vendor/**"
+    - "!**/zz_generated*.go"
+    - "!**/*.pb.go"
+    - "!**/*_generated.go"
+    - "!**/mock_*.go"
+    - "!**/testdata/**"
+
+  path_instructions:
+    - path: "internal/controller/aigateway/**"
+      instructions: |
+        AI gateway operator reconciliation (CTL-*, CODE-*, MAAS-020/080/100/110).
+        - CTL-010 (MUST): Use exit-early guards and avoid deep nesting.
+        - CTL-020 (MUST): Guard nested spec and status accesses.
+        - CTL-030 (MUST): Emit events only for errors or meaningful transitions.
+        - CTL-040 (MUST): Handle optional resources with IsNotFound and meta.IsNoMatchError.
+        - MAAS-020 (MUST): Distinguish missing, terminating, and failed parents and make cleanup converge without requiring active operands.
+        - MAAS-080 (MUST): Read legacy status and manifest shapes, migrate immutable selectors explicitly, and remove old objects only after replacements are ready.
+        - MAAS-100 (MUST): Predicates must admit every consumed user-visible field; avoid status-only reconcile storms.
+        - MAAS-110 (MUST): Independent submodules need independent conditions, and Ready must mean the concrete reconciliation or serving contract is satisfied.
+        - CODE-020 (SHOULD): Do not assume owner-references index zero belongs to this operator.
+
+    - path: "internal/tls/**"
+      instructions: |
+        TLS handling (SEC-*, MAAS-070).
+        - Do not disable certificate verification.
+        - Validate TLS versions and cipher lists against the runtime before startup.
+        - Keep certificate mounts, renewal behavior, SANs, and service DNS consistent.
+
+    - path: "api/**"
+      instructions: |
+        Component APIs (API-*, MAAS-090).
+        - Match sibling API patterns and keep changes additive.
+        - Avoid closed enums where values can grow.
+        - Validate name references with the actual Kubernetes helper or CRD marker.
+        - Make alternative fields conditionally required and test boundary lengths.
+
+    - path: "config/manifests/maascontroller/**"
+      instructions: |
+        Vendored MaaS controller manifests (MAAS-030/070/080).
+        - Keep vendored permissions symmetric with the component image and every deployment path.
+        - Use RELATED_IMAGE_* injection or digest pinning for disconnected clusters.
+        - Gate OpenShift-only APIs, SCC behavior, Routes, namespace names, and RBAC behind platform discovery or overlays.
+        - Move manifest pins and companion PRs together; a newer manifest must not assume an older deployed binary supports a new flag.
+
+    - path: "config/manifests/aigrid/**"
+      instructions: |
+        Managed component manifests (MAAS-030/060/070/080).
+        - New watches, owner-reference mutation, status writes, and platform reads need exact RBAC in every rendered path.
+        - MAAS-060 (MUST): Keep monitor type, port, protocol, TLS profile, and NetworkPolicy together.
+        - Validate disconnected images, platform assumptions, FIPS, and multi-arch coverage.
+        - Clean up replaced monitoring and policy objects.
+    - path: "config/manifests/batchgateway/**"
+      instructions: |
+        Managed component manifests (MAAS-030/060/070/080).
+        - New watches, owner-reference mutation, status writes, and platform reads need exact RBAC in every rendered path.
+        - Keep monitor type, port, protocol, TLS profile, and NetworkPolicy together.
+        - Validate disconnected images, platform assumptions, FIPS, and multi-arch coverage.
+        - Clean up replaced monitoring and policy objects.
+
+    - path: "config/rbac/**"
+      instructions: |
+        Operator RBAC (SEC-040, BUG-050, MAAS-030).
+        - Use namespaced Role for namespace-scoped resources and ClusterRole only for cluster-scoped resources.
+        - New watches and API access need matching verbs and resources.
+        - Avoid wildcard resources, verbs, and API groups where an explicit set is practical.
+        - Keep resourceNames and subjects aligned with names actually rendered by the operator.
+
+    - path: "config/chart/**"
+      instructions: |
+        Chart templates (MAAS-030/070/080).
+        - Render the same permission and platform contract as kustomize paths.
+        - Gate OpenShift-only resources and namespace assumptions.
+        - Use operator-injected or digest-pinned images for disconnected clusters.
+        - Preserve upgrade convergence and cleanup of replaced resources.
+
+    - path: "hack/scripts/get-manifests.sh"
+      instructions: |
+        Vendored manifest updates (MAAS-080).
+        - Pin manifest and image versions together.
+        - Record the companion repository and PR or commit that produced the vendored manifest.
+        - Do not assume every deployed operand understands newly added flags.
+
+    - path: "**/*_test.go"
+      instructions: |
+        Test coverage (TST-*, MAAS outcomes).
+        - TST-010 (MUST): Bug fixes need regression tests that fail without the fix.
+        - TST-020 (MUST): Assertions must fail rather than swallow or silently skip errors.
+        - TST-070 (MUST): Nontrivial reconciliation, migration, RBAC, platform, and readiness changes need focused outcome-level tests.
+        - For immutable selectors, test migration and recreation.
+        - For RBAC, test rendered permissions for each deployment path.
+    - path: "test/**"
+      instructions: |
+        Test coverage (TST-*, MAAS outcomes).
+        - TST-010 (MUST): Bug fixes need regression tests that fail without the fix.
+        - TST-020 (MUST): Assertions must fail rather than swallow or silently skip errors.
+        - TST-070 (MUST): Nontrivial reconciliation, migration, RBAC, platform, and readiness changes need focused outcome-level tests.
+        - For immutable selectors, test migration and recreation.
+        - For RBAC, test rendered permissions for each deployment path.
+
+  tools:
+    ast-grep:
+      essential_rules: true
+      rule_dirs:
+        - ".coderabbit/ast-grep/rules"
+
+  pre_merge_checks:
+    title:
+      mode: warning
+    description:
+      mode: warning
+    docstrings:
+      mode: "off"
+    custom_checks:
+      - name: "RBAC and deployment-path symmetry (MAAS-030)"
+        mode: error
+        instructions: |
+          If the PR adds a watch, owner-reference mutation, status write, platform API read, Role, ClusterRole, chart permission, or vendored manifest permission, it must confirm the permission is present in every rendered path and matches the identity that applies it. Fail if a new permission or watch lacks matching RBAC.
+      - name: "Manifest and operand compatibility (MAAS-080)"
+        mode: error
+        instructions: |
+          If the PR changes a vendored manifest, immutable selector, status shape, operand image, or flag, it must state how the manifest and deployed operand versions remain compatible and how legacy objects converge. Fail if a newer manifest assumes an older binary supports an unknown flag without a safe fallback.
+      - name: "Disconnected and platform compatibility (MAAS-070)"
+        mode: warning
+        instructions: |
+          If the PR changes images, Routes, namespaces, security contexts, SCC assumptions, RBAC, TLS profiles, or platform discovery, it must cover disconnected image injection or digest pinning, OpenShift versus xKS behavior, UID assignment, FIPS, and multi-arch where applicable.
+      - name: "Reconciliation convergence and readiness (MAAS-020/110)"
+        mode: warning
+        instructions: |
+          If the PR changes cleanup, migration, status conditions, or readiness, it must distinguish missing, terminating, and failed states and explain what concrete contract Ready represents.
+      - name: "Observable outcome coverage (TST-010/TST-070)"
+        mode: warning
+        instructions: |
+          If the PR fixes a bug or changes nontrivial reconciliation, migration, RBAC, platform, or readiness behavior, it must include a focused test that asserts the observable outcome.

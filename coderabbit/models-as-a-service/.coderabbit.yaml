@@ -1,0 +1,157 @@
+# yaml-language-server: $schema=https://storage.googleapis.com/coderabbit_public_assets/schema.v2.json
+#
+# .coderabbit.yaml - opendatahub-io/models-as-a-service
+#
+# Generated from the model-serving-review rubric. Rule IDs map to
+# skills/model-serving-review/knowledge/review-rules.md.
+#
+# Deployment: copy this file and the .coderabbit/ directory to the repository root
+# on the default branch.
+language: en-US
+reviews:
+  profile: chill
+  request_changes_workflow: true
+  high_level_summary: true
+  poem: false
+  review_status: true
+
+  path_filters:
+    - "!vendor/**"
+    - "!**/zz_generated*.go"
+    - "!**/*.pb.go"
+    - "!**/*_generated.go"
+    - "!**/mock_*.go"
+    - "!**/testdata/**"
+
+  path_instructions:
+    - path: "maas-controller/pkg/controller/**"
+      instructions: |
+        MaaS controller and reconciler code (CTL-*, CODE-*, MAAS-020/080/100/110).
+        - CTL-010 (MUST): Use exit-early guards and avoid deeply nested if/else blocks.
+        - CTL-020 (MUST): Guard nested spec and status accesses against nil panics.
+        - CTL-030 (MUST): Emit events only for errors or meaningful transitions, never for success or no-op reconciles.
+        - CTL-040 (MUST): Handle optional-resource deletion with both IsNotFound and meta.IsNoMatchError.
+        - MAAS-020 (MUST): Distinguish missing, terminating, and failed parents. Deletion and feature disablement must converge without requiring an active parent.
+        - MAAS-080 (MUST): Read legacy status and manifest shapes during migration, verify ownership before cleanup, and remove old objects only after the replacement is ready.
+        - MAAS-100 (MUST): Watch predicates must admit every user-visible field consumed by reconciliation. Avoid status-only fan-out and unfiltered full-object caches.
+        - MAAS-110 (MUST): Give independent submodules independent conditions, and make Ready mean the concrete serving or reconciliation contract is satisfied.
+        - CODE-020 (SHOULD): Match owner references by kind, namespace, name, and UID; do not assume index zero belongs to this controller.
+
+    - path: "maas-controller/pkg/platform/tenantreconcile/**"
+      instructions: |
+        Tenant reconciliation (MAAS-020/080/100/110).
+        - Treat tenant deletion, subscription removal, and feature disablement as distinct convergence problems.
+        - Compare kind, namespace, name, and UID before deleting or transferring ownership.
+        - Ensure bounded, collision-resistant generated names and tests at DNS and label boundaries.
+        - Do not leave legacy routes, endpoints, policies, or statuses after migration.
+
+    - path: "maas-controller/pkg/reconciler/**"
+      instructions: |
+        External-model and resource reconciliation (CTL-*, MAAS-020/080/110).
+        - Verify ownership and parent state before cleanup.
+        - Preserve user intent during migration and remove legacy objects only after replacements are ready.
+        - Report concrete readiness and termination reasons rather than only object creation.
+
+    - path: "maas-api/internal/api_keys/**"
+      instructions: |
+        API-key authorization (MAAS-010/050/090).
+        - MAAS-050 (MUST): Bind the caller identity, API-key subject, subscription, tenant, and target object in one authorization context. An active key must not authorize an unrelated subscription or tenant.
+        - Empty groups, absent claims, and missing metadata are authorization states; produce a deny decision, not a server error.
+        - Management endpoints need their own explicit authorization path and must not reuse a model-only identity check.
+        - MAAS-090 (MUST): Use the real CRD marker, Kubernetes helper, or source contract for name validation. Make alternative request fields conditionally required.
+
+    - path: "maas-api/internal/subscription/**"
+      instructions: |
+        Subscription authorization and lifecycle (MAAS-020/050/090).
+        - Bind caller identity, subscription, tenant, and target object before allowing mutation or listing.
+        - Treat missing, terminating, and failed subscriptions distinctly.
+        - Keep UI and backend limits derived from the same enforcing field.
+        - Require focused tests for allowed and denied tenant contexts.
+
+    - path: "maas-api/internal/tlsprofile/**"
+      instructions: |
+        TLS profile handling (MAAS-060/070).
+        - Treat TLS version, cipher list, monitor scrape protocol, NetworkPolicy, and dashboard behavior as one contract.
+        - Validate TLS versions and ciphers against the runtime before startup.
+        - Replacing a monitor, port, or protocol requires cleanup of the previous object.
+    - path: "maas-discovery/internal/tlsprofile/**"
+      instructions: |
+        TLS profile handling (MAAS-060/070).
+        - Treat TLS version, cipher list, monitor scrape protocol, NetworkPolicy, and dashboard behavior as one contract.
+        - Validate TLS versions and ciphers against the runtime before startup.
+        - Replacing a monitor, port, or protocol requires cleanup of the previous object.
+
+    - path: "deployment/base/payload-processing/**"
+      instructions: |
+        Payload-processing and ExtProc data plane (MAAS-040).
+        - Match request and response body modes to the active plugins and translation path.
+        - Disable response processing when no response plugin is active.
+        - Do not buffer streaming responses when progressive delivery is expected.
+        - Strip or reject internal identity headers before external-provider egress.
+        - Keep pre-auth and post-auth RBAC, token mounts, and metrics authentication distinct and least-privilege.
+
+    - path: "deployment/base/**"
+      instructions: |
+        Deployment manifests, RBAC, and overlays (MAAS-030/060/070/080).
+        - MAAS-030 (MUST): Keep permissions symmetric across base, ODH, RHOAI, xKS, chart, and vendored deployment paths. New watches, owner-reference mutation, status writes, and platform reads require the exact verbs in every rendered path.
+        - MAAS-070 (MUST): Use operator-injected RELATED_IMAGE_* values or digest-pinned references for disconnected clusters. Gate OpenShift-only APIs, SCC behavior, Routes, namespaces, and RBAC behind platform discovery or overlays.
+        - MAAS-080 (MUST): Keep manifests and operand images version-compatible. New flags must not assume every deployed binary understands them.
+        - MAAS-060 (MUST): Keep ServiceMonitor or PodMonitor type, port, protocol, TLS profile, NetworkPolicy, and dashboard field together.
+
+    - path: "**/*_test.go"
+      instructions: |
+        Test coverage (TST-*, MAAS outcomes).
+        - TST-010 (MUST): Every bug fix needs a regression test that fails without the fix.
+        - TST-020 (MUST): Tests must fail on errors, not log or swallow them.
+        - TST-070 (MUST): Nontrivial API, controller, authorization, migration, telemetry, and gateway-mode changes need focused outcome-level tests.
+        - For MAAS-050, test both allowed and denied tenant contexts.
+        - For MAAS-020/080, assert cleanup and migration convergence, not only object creation.
+        - For MAAS-060, assert meaningful metric values rather than monitor existence.
+    - path: "test/e2e/**"
+      instructions: |
+        Test coverage (TST-*, MAAS outcomes).
+        - TST-010 (MUST): Every bug fix needs a regression test that fails without the fix.
+        - TST-020 (MUST): Tests must fail on errors, not log or swallow them.
+        - TST-070 (MUST): Nontrivial API, controller, authorization, migration, telemetry, and gateway-mode changes need focused outcome-level tests.
+        - For MAAS-050, test both allowed and denied tenant contexts.
+        - For MAAS-020/080, assert cleanup and migration convergence, not only object creation.
+        - For MAAS-060, assert meaningful metric values rather than monitor existence.
+
+  tools:
+    ast-grep:
+      essential_rules: true
+      rule_dirs:
+        - ".coderabbit/ast-grep/rules"
+
+  pre_merge_checks:
+    title:
+      mode: warning
+    description:
+      mode: warning
+    docstrings:
+      mode: "off"
+    custom_checks:
+      - name: "Tenant authorization boundary (MAAS-050)"
+        mode: error
+        instructions: |
+          If the PR changes API-key, OIDC, subscription, tenant, or management authorization, it must state how caller identity, subscription or tenant, and the target object are bound in one authorization context. Fail if an authorization change lacks that analysis or allows an active credential to act on an unrelated tenant or subscription.
+      - name: "RBAC and deployment-path symmetry (MAAS-030)"
+        mode: error
+        instructions: |
+          If the PR adds a watch, owner-reference mutation, status write, platform API read, Role, or ClusterRole, it must confirm the permission is present in every rendered deployment path and that resourceNames and subjects match generated names. Fail if a new permission or watch lacks matching RBAC.
+      - name: "Gateway data-plane contract (MAAS-040)"
+        mode: warning
+        instructions: |
+          If the PR changes ExtProc, EnvoyFilter, payload processing, request or response modes, streaming, identity headers, token mounts, or metrics authentication, it must explain how the modes, active plugins, header handling, RBAC, and credentials remain one contract.
+      - name: "Platform and disconnected compatibility (MAAS-070)"
+        mode: warning
+        instructions: |
+          If the PR changes images, namespaces, RBAC, Routes, security contexts, TLS profiles, or platform discovery, it must cover disconnected image injection or digest pinning, OpenShift versus xKS behavior, UID assumptions, TLS runtime validation, FIPS, and multi-arch where applicable.
+      - name: "Upgrade and migration convergence (MAAS-080)"
+        mode: warning
+        instructions: |
+          If the PR changes status shape, immutable selectors, manifest pins, operand versions, or migration logic, it must explain how legacy objects and statuses converge and how old objects are removed only after ownership is verified and replacements are ready.
+      - name: "Observable outcome coverage (TST-010/TST-070)"
+        mode: warning
+        instructions: |
+          If the PR fixes a bug or changes nontrivial authorization, tenant lifecycle, gateway, telemetry, migration, platform, or readiness behavior, it must include a focused test that asserts the observable outcome. Object creation or compilation alone is insufficient.

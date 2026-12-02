@@ -57,6 +57,75 @@ jq -e '.pr_number == ""' "$NO_REMOTE_METADATA" >/dev/null
 jq -e '.base_branch == ""' "$NO_REMOTE_METADATA" >/dev/null
 jq -e '.review_key == "archive-key"' "$NO_REMOTE_METADATA" >/dev/null
 
+MAAS_DIR="$TMP_DIR/maas-repo"
+git init -q "$MAAS_DIR"
+git -C "$MAAS_DIR" config user.email "eval@test.local"
+git -C "$MAAS_DIR" config user.name "Eval Bot"
+git -C "$MAAS_DIR" config commit.gpgsign false
+git -C "$MAAS_DIR" remote add origin https://github.com/opendatahub-io/models-as-a-service.git
+
+printf 'base\n' > "$MAAS_DIR/base.txt"
+git -C "$MAAS_DIR" add base.txt
+git -C "$MAAS_DIR" commit --no-verify -q -m "base"
+MAAS_BASE_SHA=$(git -C "$MAAS_DIR" rev-parse HEAD)
+
+mkdir -p "$MAAS_DIR/maas-controller/pkg/platform/tenantreconcile" \
+  "$MAAS_DIR/maas-api/internal/api_keys" \
+  "$MAAS_DIR/deployment/base/maas-api/rbac" \
+  "$MAAS_DIR/test/e2e/tests"
+printf 'package tenantreconcile\n' > "$MAAS_DIR/maas-controller/pkg/platform/tenantreconcile/reconciler.go"
+printf 'package api_keys\n' > "$MAAS_DIR/maas-api/internal/api_keys/handler.go"
+printf 'apiVersion: rbac.authorization.k8s.io/v1\n' > "$MAAS_DIR/deployment/base/maas-api/rbac/role.yaml"
+printf 'def test_api_keys():\n    pass\n' > "$MAAS_DIR/test/e2e/tests/test_api_keys.py"
+git -C "$MAAS_DIR" add maas-controller maas-api deployment test
+git -C "$MAAS_DIR" commit --no-verify -q -m "add MaaS dimensions"
+
+MAAS_METADATA=$(bash "$FETCH_CONTEXT" --repo "$MAAS_DIR" --base "$MAAS_BASE_SHA")
+MAAS_REVIEW_DIR=$(dirname "$MAAS_METADATA")
+jq -e '.is_maas == true' "$MAAS_METADATA" >/dev/null
+[[ "$(jq -r '.files | length' "$MAAS_METADATA")" == "4" ]]
+jq -e '.go_files | index("maas-controller/pkg/platform/tenantreconcile/reconciler.go") != null' "$MAAS_METADATA" >/dev/null
+jq -e '.api_files | index("maas-api/internal/api_keys/handler.go") != null' "$MAAS_METADATA" >/dev/null
+jq -e '.config_files | index("deployment/base/maas-api/rbac/role.yaml") != null' "$MAAS_METADATA" >/dev/null
+jq -e '.test_files | index("test/e2e/tests/test_api_keys.py") != null' "$MAAS_METADATA" >/dev/null
+[[ -s "$MAAS_REVIEW_DIR/controller.diff" ]]
+[[ -s "$MAAS_REVIEW_DIR/api.diff" ]]
+[[ -s "$MAAS_REVIEW_DIR/config.diff" ]]
+
+AI_GATEWAY_DIR="$TMP_DIR/ai-gateway-controller"
+git init -q "$AI_GATEWAY_DIR"
+git -C "$AI_GATEWAY_DIR" config user.email "eval@test.local"
+git -C "$AI_GATEWAY_DIR" config user.name "Eval Bot"
+git -C "$AI_GATEWAY_DIR" config commit.gpgsign false
+git -C "$AI_GATEWAY_DIR" remote add origin https://github.com/opendatahub-io/ai-gateway-controller.git
+
+printf 'base\n' > "$AI_GATEWAY_DIR/base.txt"
+git -C "$AI_GATEWAY_DIR" add base.txt
+git -C "$AI_GATEWAY_DIR" commit --no-verify -q -m "base"
+AI_GATEWAY_BASE_SHA=$(git -C "$AI_GATEWAY_DIR" rev-parse HEAD)
+
+mkdir -p "$AI_GATEWAY_DIR/pkg/tenant" \
+  "$AI_GATEWAY_DIR/api/inference/v1alpha1" \
+  "$AI_GATEWAY_DIR/config/manifests/praxis-extproc/rbac" \
+  "$AI_GATEWAY_DIR/test/envtest"
+printf 'package tenant\n' > "$AI_GATEWAY_DIR/pkg/tenant/reconciler.go"
+printf 'package v1alpha1\n' > "$AI_GATEWAY_DIR/api/inference/v1alpha1/types.go"
+printf 'apiVersion: rbac.authorization.k8s.io/v1\n' > "$AI_GATEWAY_DIR/config/manifests/praxis-extproc/rbac/role.yaml"
+printf 'package envtest\n' > "$AI_GATEWAY_DIR/test/envtest/tenant_test.go"
+git -C "$AI_GATEWAY_DIR" add pkg api config test
+git -C "$AI_GATEWAY_DIR" commit --no-verify -q -m "add gateway dimensions"
+
+AI_GATEWAY_METADATA=$(bash "$FETCH_CONTEXT" --repo "$AI_GATEWAY_DIR" --base "$AI_GATEWAY_BASE_SHA")
+AI_GATEWAY_REVIEW_DIR=$(dirname "$AI_GATEWAY_METADATA")
+jq -e '.is_maas == true' "$AI_GATEWAY_METADATA" >/dev/null
+jq -e '.go_files | index("pkg/tenant/reconciler.go") != null' "$AI_GATEWAY_METADATA" >/dev/null
+jq -e '.api_files | index("api/inference/v1alpha1/types.go") != null' "$AI_GATEWAY_METADATA" >/dev/null
+jq -e '.config_files | index("config/manifests/praxis-extproc/rbac/role.yaml") != null' "$AI_GATEWAY_METADATA" >/dev/null
+jq -e '.test_files | index("test/envtest/tenant_test.go") != null' "$AI_GATEWAY_METADATA" >/dev/null
+grep -q 'pkg/tenant/reconciler.go' "$AI_GATEWAY_REVIEW_DIR/controller.diff"
+grep -q 'api/inference/v1alpha1/types.go' "$AI_GATEWAY_REVIEW_DIR/api.diff"
+grep -q 'config/manifests/praxis-extproc/rbac/role.yaml' "$AI_GATEWAY_REVIEW_DIR/config.diff"
+
 [[ "$(jq -r '.files | length' "$METADATA")" == "2" ]] || {
   echo "FAIL: expected both PR commits in the diff" >&2
   exit 1
@@ -84,4 +153,4 @@ BRANCH_METADATA=$(bash "$FETCH_CONTEXT" --repo "$REPO_DIR" --branch)
 jq -e '.base_branch == "main"' "$BRANCH_METADATA" >/dev/null
 jq -e '.review_key == "main"' "$BRANCH_METADATA" >/dev/null
 
-echo "PASS: PR diff uses the exact base commit and local reviews key by base branch"
+echo "PASS: PR diff uses the exact base commit, local reviews key by base branch, and MaaS dimensions are classified"

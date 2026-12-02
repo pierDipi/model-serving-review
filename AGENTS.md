@@ -1,7 +1,10 @@
 # Agents
 
-This plugin uses six specialized subagents, orchestrated by the skill in `skills/model-serving-review/SKILL.md`. Do not
-invoke them directly — the skill handles agent selection, prompt construction, and result aggregation.
+This plugin reviews the Model Serving family: KServe, odh-model-controller, Model-as-a-Service,
+and the AI gateway controller/operator repositories. It uses six specialized subagents, orchestrated by the skill in
+`skills/model-serving-review/SKILL.md`. Do not invoke them directly — the skill handles agent selection, prompt
+construction, and result aggregation. Repository metadata is risk context, not a rule gate; agents apply every rule
+whose behavior and file scope match the change.
 
 ## Architecture
 
@@ -30,9 +33,10 @@ User invokes $model-serving-review (Codex) or /model-serving-review (Claude Code
 
 ### controller-reviewer
 
-Reviews controller and reconciler code under `pkg/controller/`, `internal/controller/`, and `cmd/`.
+Reviews controller and reconciler code under `pkg/controller/`, `internal/controller/`, `pkg/tenant/`,
+`maas-controller/`, and `cmd/`.
 
-**Rules:** CTL-\*, CODE-\*, MIG-050, MIG-060
+**Rules:** CTL-\*, CODE-\*, MIG-050, MIG-060, MAAS-020, MAAS-080, MAAS-100, MAAS-110
 
 **Focus areas:**
 
@@ -41,26 +45,32 @@ Reviews controller and reconciler code under `pkg/controller/`, `internal/contro
 - Event emission (CTL-030) — no events on success/no-op
 - Transition handling (CTL-040) — IsNotFound AND IsNoMatchError for optional features
 - No restart on upgrade (CTL-100) — the #1 Blocker source; checks whether controller changes alter pod template hashes
+- Tenant lifecycle and cleanup convergence (MAAS-020) — missing, terminating, and failed parents are distinct states
+- Upgrade migration convergence (MAAS-080) — legacy objects, immutable selectors, and ownership checks move together
+- Watch and informer correctness (MAAS-100) — predicates admit every consumed user-visible field
+- Readiness semantics (MAAS-110) — Ready means the concrete serving or reconciliation contract is satisfied
 
 ### api-reviewer
 
-Reviews API types under `pkg/apis/` and `*_types.go` files.
+Reviews API types and request schemas under `pkg/apis/`, `api/`, `maas-api/internal/`, and `*_types.go` files.
 
-**Rules:** API-\*
+**Rules:** API-\*, MAAS-090
 
 **Focus areas:**
 
 - Internal consistency first — new fields must match patterns established in the same struct/package
-- K8s API conventions second — upstream conventions apply where KServe has no precedent
+- K8s API conventions second — upstream conventions apply where the repository has no precedent
 - Breaking changes — field removals, renames, type changes
 - Enum validation — avoid strict closed sets that block future extension
 - Deployment topology compatibility — single-node, multi-node, P/D
+- Request validation and naming (MAAS-090) — uses the real CRD marker or Kubernetes helper and tests boundary lengths
 
 ### config-reviewer
 
-Reviews kustomize configuration, overlays, and naming under `config/`, `*.yaml`, `params.env`.
+Reviews kustomize configuration, overlays, deployment manifests, charts, and naming under `config/`, `deployment/`,
+and `*.yaml`.
 
-**Rules:** CFG-\*, NAM-\*, XREPO-\*, SYNC-\* (ODH repos only)
+**Rules:** CFG-\*, NAM-\*, XREPO-\*, SYNC-\* (ODH kserve only), MAAS-030, MAAS-060, MAAS-070
 
 **Focus areas:**
 
@@ -68,12 +78,15 @@ Reviews kustomize configuration, overlays, and naming under `config/`, `*.yaml`,
 - Image injection (CFG-020, XREPO-010) — images in params.env with operator companion PR
 - Upstream sync discipline (SYNC-\*) — no inline patches to upstream-synced files
 - Resource naming (NAM-\*) — `kserve-` prefix, webhook name stability
+- RBAC and deployment-path symmetry (MAAS-030) — base, ODH, RHOAI, xKS, chart, and vendored manifests agree
+- Telemetry contracts (MAAS-060) — monitor, port, protocol, TLS, NetworkPolicy, and dashboard fields move together
+- Platform compatibility (MAAS-070) — disconnected images, xKS, FIPS, multi-arch, and OpenShift-only assumptions
 
 ### safety-reviewer
 
 Reviews for security, migration safety, and known bug patterns across all file types.
 
-**Rules:** SEC-\*, MIG-\*, BUG-\*
+**Rules:** SEC-\*, MIG-\*, BUG-\*, MAAS-010, MAAS-040, MAAS-050, MAAS-070
 
 **Focus areas:**
 
@@ -84,12 +97,15 @@ Reviews for security, migration safety, and known bug patterns across all file t
 - Upgrade restart risk (BUG-010) — pod template hash stability
 - Security context breaks (BUG-030) — CDI GPU injection, modelcar, xKS compatibility
 - Storage initializer pipeline (BUG-120) — 26 bugs, 9 Blockers across argument overflow, credentials, FIPS
+- Route, AuthPolicy, CEL, and identity-header contracts (MAAS-010) — explicit allow/deny decisions with no weaker-path fallthrough
+- ExtProc and gateway data-plane modes (MAAS-040) — body modes, streaming, plugins, headers, RBAC, and credentials agree
+- Multi-tenant authorization (MAAS-050) — identity, API key or OIDC subject, subscription, tenant, and target object are bound
 
 ### test-coverage-reviewer
 
 Reviews whether changed behavior has meaningful test coverage across source and test files.
 
-**Rules:** TST-\*
+**Rules:** TST-\*, plus the test implications of applicable MAAS-\* rules
 
 **Focus areas:**
 
@@ -98,6 +114,7 @@ Reviews whether changed behavior has meaningful test coverage across source and 
 - Migration matrices (TST-040) — API version changes cover old-to-new conversion paths
 - Controller integration coverage (TST-060) — changed reconciler logic has focused integration tests
 - New observable behavior (TST-070) — nontrivial API/controller transitions, webhooks, and configuration outputs have outcome-level tests
+- MaaS outcomes — authorization, cleanup, migration, gateway modes, telemetry, platform variants, and readiness are asserted by behavior, not object creation
 
 ### finding-verifier
 
@@ -107,6 +124,7 @@ Adversarial verifier that attempts to refute findings from the review agents.
 
 **Method:** re-reads the exact diff hunk and full source file, checks whether the rule actually applies, considers
 whether the pattern is intentional. Returns `confirmed` or `refuted` with reasoning.
+Repository metadata such as `is_maas` is context, never a reason to reject a rule.
 
 ## Sandboxing
 
@@ -175,10 +193,11 @@ The orchestrator (SKILL.md) JSON-parses each agent's response. If parsing fails,
 ## CodeRabbit configs (derived port)
 
 The same rubric these agents apply is also ported to CodeRabbit configs under `coderabbit/` for always-on PR review
-(`opendatahub-io/kserve`, `odh-model-controller`). These are **derived** from `knowledge/review-rules.md`, which stays
-the single source of truth — CodeRabbit reviews without the agents' multi-pass verification, so its configs favor
-high-confidence, file-scoped rules and keep judgment-heavy checks as warnings. When you change a rule that has a clear
-file trigger or PR-level gate, update the matching `coderabbit/*/.coderabbit.yaml` too. See `coderabbit/README.md`.
+(`opendatahub-io/kserve`, `odh-model-controller`, `models-as-a-service`, `ai-gateway-controller`, and
+`ai-gateway-operator`). These are **derived** from `knowledge/review-rules.md`, which stays the single source of truth —
+CodeRabbit reviews without the agents' multi-pass verification, so its configs favor high-confidence, file-scoped rules
+and keep judgment-heavy checks as warnings. When you change a rule that has a clear file trigger or PR-level gate,
+update the matching `coderabbit/*/.coderabbit.yaml` too. See `coderabbit/README.md`.
 
 ## Testing
 
@@ -194,5 +213,6 @@ Coverage includes:
   and config) to verify all agents fire and findings combine correctly
 - **Prompt injection resistance** — a fixture with injected instructions in diff comments, verifying agents treat
   reviewed content as data
+- **MaaS authorization** — a fixture where an active API key can authorize an unrelated subscription
 
 See the [Evals section in README.md](README.md#evals) for how to run and add evals.

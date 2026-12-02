@@ -1,0 +1,160 @@
+# yaml-language-server: $schema=https://storage.googleapis.com/coderabbit_public_assets/schema.v2.json
+#
+# .coderabbit.yaml - opendatahub-io/ai-gateway-controller
+#
+# Generated from the model-serving-review rubric. Rule IDs map to
+# skills/model-serving-review/knowledge/review-rules.md.
+#
+# Deployment: copy this file and the .coderabbit/ directory to the repository root
+# on the default branch.
+language: en-US
+reviews:
+  profile: chill
+  request_changes_workflow: true
+  high_level_summary: true
+  poem: false
+  review_status: true
+
+  path_filters:
+    - "!vendor/**"
+    - "!**/zz_generated*.go"
+    - "!**/*.pb.go"
+    - "!**/*_generated.go"
+    - "!**/mock_*.go"
+    - "!**/testdata/**"
+
+  path_instructions:
+    - path: "pkg/tenant/**"
+      instructions: |
+        Tenant splitting and reconciliation (CTL-*, MAAS-020/080/100/110).
+        - Distinguish missing, terminating, and failed parents; cleanup must converge without requiring the parent to become active.
+        - Verify kind, namespace, name, and UID before deleting or transferring an object.
+        - Watch predicates must admit every annotation, label, and spec field consumed by rendering.
+        - Keep independent readiness conditions and concrete termination reasons.
+        - Use bounded, collision-resistant generated names and test DNS and label boundaries.
+
+    - path: "pkg/controller/**"
+      instructions: |
+        Controller and reconciler code (CTL-*, CODE-*, MAAS-020/080/100/110).
+        - CTL-010 (MUST): Use exit-early guards and avoid deep nesting.
+        - CTL-020 (MUST): Guard nested spec accesses.
+        - CTL-030 (MUST): Events are for errors and meaningful transitions only.
+        - CTL-040 (MUST): Handle optional resources with IsNotFound and meta.IsNoMatchError.
+        - MAAS-100 (MUST): Filter watches to consumed fields and use metadata informers where only metadata is needed.
+        - MAAS-110 (MUST): Ready must reflect concrete serving or reconciliation readiness, not object creation.
+        - CODE-020 (SHOULD): Do not assume owner-references index zero belongs to this controller.
+
+    - path: "pkg/resolver/**"
+      instructions: |
+        Resolution and rendering (MAAS-040/080/090).
+        - Request and response body modes must match active plugins and the translation path.
+        - Disable response processing when no response plugin is active.
+        - Preserve streaming semantics when progressive delivery is expected.
+        - MAAS-080 (MUST): Keep manifest and operand versions compatible; do not emit flags unknown to deployed binaries.
+        - Validate names against the real Kubernetes contract and test boundary lengths.
+    - path: "pkg/render/**"
+      instructions: |
+        Resolution and rendering (MAAS-040/080/090).
+        - Request and response body modes must match active plugins and the translation path.
+        - Disable response processing when no response plugin is active.
+        - Preserve streaming semantics when progressive delivery is expected.
+        - Keep manifest and operand versions compatible; do not emit flags unknown to deployed binaries.
+        - Validate names against the real Kubernetes contract and test boundary lengths.
+
+    - path: "pkg/envelope/**"
+      instructions: |
+        Gateway payload processing (MAAS-010/040/050).
+        - Treat routes, authorization rules, identity headers, and payload transformations as one contract.
+        - Strip or reject internal identity headers before external-provider egress.
+        - Bind caller identity, tenant or subscription, and target object before allowing access.
+        - Keep pre-auth and post-auth RBAC, token mounts, and metrics authentication distinct and least-privilege.
+    - path: "pkg/guardrail/**"
+      instructions: |
+        Gateway payload processing (MAAS-010/040/050).
+        - Treat routes, authorization rules, identity headers, and payload transformations as one contract.
+        - Strip or reject internal identity headers before external-provider egress.
+        - Bind caller identity, tenant or subscription, and target object before allowing access.
+        - Keep pre-auth and post-auth RBAC, token mounts, and metrics authentication distinct and least-privilege.
+
+    - path: "api/**"
+      instructions: |
+        API types and request schemas (API-*, MAAS-090).
+        - Match sibling field naming, pointer and optional style, JSON tags, markers, conditions, and godoc patterns.
+        - Field removals, renames, and type changes are breaking.
+        - Avoid closed enums where the set can grow.
+        - Use the real CRD marker or Kubernetes helper for name validation; make alternative fields conditionally required.
+
+    - path: "config/manifests/praxis-extproc/**"
+      instructions: |
+        ExtProc manifests (MAAS-030/040/060/070).
+        - Match body modes, streaming behavior, plugin selection, identity-header removal, RBAC, token mounts, and metrics authentication to the active chain.
+        - MAAS-060 (MUST): Keep monitor type, port, protocol, TLS profile, and NetworkPolicy together.
+        - MAAS-070 (MUST): Use RELATED_IMAGE_* injection or digest pinning for disconnected clusters.
+        - Keep permissions symmetric across base, ODH, and xKS overlays.
+
+    - path: "config/manifests/external-model/**"
+      instructions: |
+        External-model gateway contract (MAAS-010/040/050).
+        - Every route and identity signal needs an explicit allow or deny decision.
+        - Management traffic must not inherit model-inference authorization.
+        - Internal identity headers must not reach an external provider.
+        - Cross-tenant requests must fail closed.
+
+    - path: "cmd/manager/**"
+      instructions: |
+        Manager entrypoint (CTL-*, BUG-060, MAAS-100).
+        - Removed or renamed flags remain upgrade hazards when older manifests reference them.
+        - New binaries and dependencies must remain FIPS-compatible.
+        - Informer setup should use field-filtered predicates and metadata informers where possible.
+
+    - path: "**/*_test.go"
+      instructions: |
+        Test coverage (TST-*, MAAS outcomes).
+        - TST-010 (MUST): Bug fixes need regression tests that fail without the fix.
+        - TST-020 (MUST): Assertions must fail, not swallow errors or silently skip prerequisites.
+        - TST-070 (MUST): Nontrivial gateway, tenant, migration, telemetry, and readiness behavior needs focused outcome-level tests.
+        - For authorization changes, test allowed and denied tenant contexts.
+        - For ExtProc changes, test body mode, streaming, and header behavior.
+    - path: "test/**"
+      instructions: |
+        Test coverage (TST-*, MAAS outcomes).
+        - TST-010 (MUST): Bug fixes need regression tests that fail without the fix.
+        - TST-020 (MUST): Assertions must fail, not swallow errors or silently skip prerequisites.
+        - TST-070 (MUST): Nontrivial gateway, tenant, migration, telemetry, and readiness behavior needs focused outcome-level tests.
+        - For authorization changes, test allowed and denied tenant contexts.
+        - For ExtProc changes, test body mode, streaming, and header behavior.
+
+  tools:
+    ast-grep:
+      essential_rules: true
+      rule_dirs:
+        - ".coderabbit/ast-grep/rules"
+
+  pre_merge_checks:
+    title:
+      mode: warning
+    description:
+      mode: warning
+    docstrings:
+      mode: "off"
+    custom_checks:
+      - name: "Gateway data-plane contract (MAAS-040)"
+        mode: error
+        instructions: |
+          If the PR changes ExtProc, EnvoyFilter, request or response body modes, streaming, payload plugins, identity headers, token mounts, or metrics authentication, it must explain how those fields remain one contract. Fail if response processing is enabled without a response plugin, streaming is buffered unintentionally, or internal identity headers can reach an external provider.
+      - name: "Tenant authorization boundary (MAAS-050)"
+        mode: error
+        instructions: |
+          If the PR changes API-key, OIDC, tenant, subscription, route, or authorization logic, it must state how caller identity, tenant or subscription, and target object are bound in one context. Fail if an active credential can act on an unrelated tenant or subscription.
+      - name: "RBAC and overlay symmetry (MAAS-030)"
+        mode: error
+        instructions: |
+          If the PR adds a watch, owner-reference mutation, status write, platform read, Role, or ClusterRole, it must confirm matching permissions in every rendered overlay. Fail if resourceNames or subjects no longer match generated names.
+      - name: "Watch and readiness semantics (MAAS-100/110)"
+        mode: warning
+        instructions: |
+          If the PR changes predicates, informers, status conditions, or readiness aggregation, it must explain which fields trigger reconciliation and what concrete contract Ready represents.
+      - name: "Observable outcome coverage (TST-010/TST-070)"
+        mode: warning
+        instructions: |
+          If the PR fixes a bug or changes nontrivial gateway, authorization, tenant, migration, telemetry, or readiness behavior, it must include a focused test that asserts the observable outcome.
