@@ -11,7 +11,7 @@
   "plugins": [
     {
       "name": "model-serving-review",
-      "description": "Review KServe and odh-model-controller code against domain-specific rules derived from expert review history. Works locally on git diffs or remote PR URLs. Uses specialized subagents for controller, API, config, and safety review with adversarial verification. Invoke: /model-serving-review [options | PR-URL]",
+      "description": "Review KServe and odh-model-controller code against domain-specific rules derived from expert review history. Works locally on git diffs or remote PR URLs. Uses specialized subagents for controller, API, config, safety, and test-coverage review with adversarial verification. Invoke: /model-serving-review [options | PR-URL]",
       "source": "./",
       "strict": false,
       "skills": [
@@ -22,6 +22,7 @@
         "./agents/api-reviewer.md",
         "./agents/config-reviewer.md",
         "./agents/safety-reviewer.md",
+        "./agents/test-coverage-reviewer.md",
         "./agents/finding-verifier.md"
       ],
       "version": "1.0.0"

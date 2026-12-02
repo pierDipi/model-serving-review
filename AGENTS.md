@@ -1,6 +1,6 @@
 # Agents
 
-This plugin uses five specialized subagents, orchestrated by the skill in `skills/model-serving-review/SKILL.md`. Do not
+This plugin uses six specialized subagents, orchestrated by the skill in `skills/model-serving-review/SKILL.md`. Do not
 invoke them directly — the skill handles agent selection, prompt construction, and result aggregation.
 
 ## Architecture
@@ -16,7 +16,8 @@ User invokes $model-serving-review (Codex) or /model-serving-review (Claude Code
         ├─ Pass 1: Parallel review ─┬─ controller-reviewer
         │                           ├─ api-reviewer
         │                           ├─ config-reviewer
-        │                           └─ safety-reviewer
+        │                           ├─ safety-reviewer
+        │                           └─ test-coverage-reviewer
         │
         ├─ Pass 2: Verification ────── finding-verifier (batches of ≤5)
         │
@@ -68,9 +69,9 @@ Reviews kustomize configuration, overlays, and naming under `config/`, `*.yaml`,
 
 ### safety-reviewer
 
-Reviews for security, migration safety, test quality, and known bug patterns across all file types.
+Reviews for security, migration safety, and known bug patterns across all file types.
 
-**Rules:** SEC-\*, MIG-\*, TST-\*, BUG-\*
+**Rules:** SEC-\*, MIG-\*, BUG-\*
 
 **Focus areas:**
 
@@ -81,6 +82,20 @@ Reviews for security, migration safety, test quality, and known bug patterns acr
 - Upgrade restart risk (BUG-010) — pod template hash stability
 - Security context breaks (BUG-030) — CDI GPU injection, modelcar, xKS compatibility
 - Storage initializer pipeline (BUG-120) — 26 bugs, 9 Blockers across argument overflow, credentials, FIPS
+
+### test-coverage-reviewer
+
+Reviews whether changed behavior has meaningful test coverage across source and test files.
+
+**Rules:** TST-\*
+
+**Focus areas:**
+
+- Regression coverage (TST-010) — every bug fix needs a test that would have caught it
+- Assertion quality (TST-020, TST-050) — tests must fail rather than swallow or silently skip errors
+- Migration matrices (TST-040) — API version changes cover old-to-new conversion paths
+- Controller integration coverage (TST-060) — changed reconciler logic has focused integration tests
+- New observable behavior (TST-070) — nontrivial API/controller transitions, webhooks, and configuration outputs have outcome-level tests
 
 ### finding-verifier
 

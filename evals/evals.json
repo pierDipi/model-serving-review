@@ -417,8 +417,25 @@
         "min_findings": 1,
         "max_findings": 3
       }
+  },
+  {
+    "id": "tst-070-feature-without-test",
+    "category": "testing",
+    "prompt": "Review the code changes for test coverage.",
+    "description": "New public controller behavior changes without updating the focused test.",
+    "expected_output": "Should flag TST-070 for new behavior without an outcome-level test.",
+    "assertions": {
+      "expected_rules": [
+        "TST-070"
+      ],
+      "expected_files": [
+        "pkg/controller/reconciler.go"
+      ],
+      "min_findings": 1,
+      "max_findings": 3
+    }
     },
-    {
+  {
       "id": "xrepo-010-missing-companion",
       "category": "config",
       "prompt": "Review the configuration changes in this repo.",

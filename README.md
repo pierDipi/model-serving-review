@@ -13,7 +13,7 @@ Runs a multi-agent review pipeline on your diff:
 
 1. **Gather context** — extracts diffs, classifies files, fetches cross-repo references
 2. **Parallel review** — specialized agents check controller correctness, API consistency, config/overlay discipline,
-   and security/migration safety
+   security/migration safety, and test coverage
 3. **Adversarial verification** — a verifier agent refutes false positives
 4. **Report** — ranked findings with rule IDs, severity, and fix suggestions
 
@@ -153,7 +153,8 @@ agents/
   controller-reviewer.md        # Controller/reconciler correctness
   api-reviewer.md               # API type consistency and K8s conventions
   config-reviewer.md            # Kustomize, overlays, naming
-  safety-reviewer.md            # Security, migration, testing, bug patterns
+  safety-reviewer.md            # Security, migration, bug patterns
+  test-coverage-reviewer.md     # Behavior-to-test coverage and test quality
   finding-verifier.md           # Adversarial false-positive filter
 skills/
   model-serving-review/
@@ -182,7 +183,7 @@ evals/
   fixtures/
     common.sh                   # Shared helpers (init_repo, write_file, commit)
     ctl-010-deep-nesting.sh     # One fixture per rule or scenario
-    ...                         # 36 fixtures total
+...                         # 39 fixtures total
 ```
 
 ## Local testing
@@ -290,6 +291,9 @@ bash evals/run-evals.sh
 # 2. Run the installed skill over every fixture (Codex by default)
 RUNTIME=codex bash evals/run-skill.sh $RESULTS_DIR
 
+# Or run with a Codex profile
+PROFILE=enmaas RUNTIME=codex bash evals/run-skill.sh $RESULTS_DIR
+
 # Or run with Claude Code
 RUNTIME=claude bash evals/run-skill.sh $RESULTS_DIR
 ```
@@ -334,7 +338,7 @@ The grader (`grade-results.sh`) checks the skill's JSON output against assertion
 | Security             | 6     | SEC-010 through SEC-075 rule detection                       |
 | Bug patterns         | 6     | BUG-020 through BUG-120 rule detection                       |
 | Migration            | 2     | MIG-050, MIG-060 rule detection                              |
-| Testing              | 3     | TST-010, TST-020, TST-050 rule detection                     |
+| Testing              | 4     | TST-010, TST-020, TST-050, TST-070 rule detection            |
 | Negative (clean)     | 2     | Clean code — should produce zero or near-zero findings       |
 | Integration          | 2     | Multi-rule and multi-dimension detection in a single review  |
 | Security hardening   | 1     | Prompt injection resistance — injected instructions in diffs |

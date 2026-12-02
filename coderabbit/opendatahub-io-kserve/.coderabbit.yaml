@@ -109,6 +109,7 @@ reviews:
         - TST-010 (MUST): A bug-fix PR must include a regression test that would have caught the bug.
         - TST-020 (MUST): Tests must fail on error, not swallow it in try/except-style guards or log warnings on green checks.
         - TST-060 (SHOULD): Add integration tests in *_int_test.go for controller logic.
+        - TST-070 (SHOULD): Nontrivial new observable behavior needs a focused test that asserts the changed outcome.
 
     - path: "test/**"
       instructions: |
@@ -155,6 +156,10 @@ reviews:
         mode: warning
         instructions: |
           If this PR fixes a bug (title/description/linked Jira indicates a fix, or it changes behavior in a controller/webhook/storage path), it MUST add or modify a test that would fail without the fix. Fail the check if a fix is present with no corresponding test change.
+      - name: "New behavior test coverage (TST-070)"
+        mode: warning
+        instructions: |
+          If this PR adds or changes nontrivial API/controller behavior, webhook or conversion logic, or configuration-driven output, it should add or update a focused unit or integration test that asserts the changed outcome. Flag if only construction or compilation is checked, or no outcome-level test exists.
       - name: "Upgrade restart safety (CTL-100 / BUG-010)"
         mode: error
         instructions: |

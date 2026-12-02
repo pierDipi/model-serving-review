@@ -206,6 +206,12 @@ fail loudly so regressions are noticed.
 Add integration tests in `*_int_test.go` for controller logic. Smoke E2E tests for new features when resource
 requirements allow.
 
+**TST-070 | SHOULD | New observable behavior**
+Add a focused test for nontrivial new API/controller behavior, webhook or conversion logic, or configuration-driven
+output. Prefer unit or integration tests over E2E, and assert the changed outcome rather than only constructing inputs
+or checking compilation. Do not apply this rule to generated files, formatting-only changes, or refactors with no
+observable behavior change.
+
 ## Naming & Resource Conventions (NAM-*)
 
 **NAM-010 | MUST | New Kubernetes resources**

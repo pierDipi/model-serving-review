@@ -18,6 +18,7 @@
 #   CLAUDE_BIN  path to the claude binary (default: resolved from PATH)
 #   PLUGIN_DIR  plugin dir to load (default: cached model-serving-review plugin)
 #   MODEL       optional runtime model override
+#   PROFILE     optional Codex configuration profile
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
@@ -33,6 +34,7 @@ DEFAULT_PLUGIN=$(ls -1d "$HOME"/.claude/plugins/cache/model-serving-review/model
 PLUGIN_DIR="${PLUGIN_DIR:-${DEFAULT_PLUGIN%/}}"
 CODEX_SKILL_DIR="${CODEX_SKILL_DIR:-${CODEX_HOME:-$HOME/.codex}/skills/model-serving-review}"
 MODEL="${MODEL:-}"
+PROFILE="${PROFILE:-}"
 
 case "$RUNTIME" in
   codex)
@@ -49,7 +51,7 @@ case "$RUNTIME" in
     ;;
 esac
 
-export CLAUDE_BIN CODEX_BIN PLUGIN_DIR MODEL RUNTIME
+export CLAUDE_BIN CODEX_BIN PLUGIN_DIR MODEL PROFILE RUNTIME
 
 # Parse the skill's markdown report (on stdin) into the findings JSON array (on stdout).
 # Report rows look like:  | 1 | CTL-010 | MUST | `path/to/file.go` | Finding text |
@@ -82,6 +84,8 @@ run_one() {
 
   local model_args=()
   [[ -n "$MODEL" ]] && model_args=(--model "$MODEL")
+  local profile_args=()
+  [[ -n "$PROFILE" ]] && profile_args=(--profile "$PROFILE")
 
   if [[ "$RUNTIME" == "codex" ]]; then
     raw="$fixture_dir/skill-result.md"
@@ -89,6 +93,7 @@ run_one() {
          --cd "$repo_dir" --sandbox workspace-write \
          --output-last-message "$raw" \
          "${model_args[@]}" \
+         "${profile_args[@]}" \
          'Use $model-serving-review --base HEAD~1' \
          > "$fixture_dir/skill-stdout.txt" 2>"$fixture_dir/skill.err"; then
       echo "FAIL $fixture (codex errored/timed out; see $fixture_dir/skill.err)"
@@ -121,7 +126,7 @@ run_one() {
 export -f run_one
 
 echo "Running skill over fixtures in: $RESULTS_DIR"
-echo "  runtime=$RUNTIME  jobs=$JOBS${MODEL:+  model=$MODEL}"
+echo "  runtime=$RUNTIME  jobs=$JOBS${MODEL:+  model=$MODEL}${PROFILE:+  profile=$PROFILE}"
 if [[ "$RUNTIME" == "codex" ]]; then
   echo "  codex=$CODEX_BIN  skill=$CODEX_SKILL_DIR"
 else

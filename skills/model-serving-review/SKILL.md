@@ -4,7 +4,7 @@ description: >-
   Review KServe and odh-model-controller Model Serving changes against domain-specific
   rules derived from historical expert reviews and incident reports. Supports local git
   diffs and GitHub PR URLs. Invoke explicitly for a deep, adversarially verified review.
-allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/*), Bash(rm -rf /tmp/model-serving-review-*), Bash(wc *), Read, Agent(controller-reviewer, api-reviewer, config-reviewer, safety-reviewer, finding-verifier)
+allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/*), Bash(rm -rf /tmp/model-serving-review-*), Bash(wc *), Read, Agent(controller-reviewer, api-reviewer, config-reviewer, safety-reviewer, test-coverage-reviewer, finding-verifier)
 ---
 
 # Model Serving Review v2
@@ -111,8 +111,14 @@ Pass to each agent: `scripts_dir`, `review_dir`, `work_dir`, `source_desc`, `rep
 ### Role: safety-reviewer
 **Launch when:** any of `go_files`, `config_files`, or `api_files` are non-empty.
 **Claude agent:** `safety-reviewer`; **Codex role:** `safety-reviewer`
-**Pass in prompt:** scripts_dir, review_dir, work_dir, source_desc, repo, all file lists, SEC/MIG/TST/BUG rules and examples, risk context.
+**Pass in prompt:** scripts_dir, review_dir, work_dir, source_desc, repo, all file lists, SEC/MIG/BUG rules and examples, risk context.
 **Note:** If files touch llmisvc/TLS/EPP/AuthPolicy/HTTPRoute, mention which refs/ files are available.
+
+### Role: test-coverage-reviewer
+**Launch when:** any of `go_files`, `config_files`, `api_files`, or `test_files` are non-empty.
+**Claude agent:** `test-coverage-reviewer`; **Codex role:** `test-coverage-reviewer`
+**Pass in prompt:** scripts_dir, review_dir, work_dir, source_desc, repo, all file lists, TST-* rules and examples, and matching risk context.
+**Note:** The reviewer maps changed behavior to existing or added tests; it must not execute tests.
 
 Only launch roles for dimensions with applicable changed files. In Codex, launch the applicable roles in parallel when a multi-agent tool is available; otherwise run them sequentially without skipping a role.
 

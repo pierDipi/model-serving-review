@@ -47,7 +47,7 @@ start permissive):
 | Mechanism                                                           | Used for                                    | Example rules                                                                      |
 |---------------------------------------------------------------------|---------------------------------------------|------------------------------------------------------------------------------------|
 | `reviews.path_instructions` (glob-scoped natural-language guidance) | Rules with a clear file-path trigger        | API-* → `pkg/apis/**`, CTL-* → controller dirs, SEC-070 → AuthPolicy templates     |
-| `reviews.pre_merge_checks.custom_checks` (PR-level pass/fail)       | Cross-cutting policies not tied to one file | TST-010 (regression tests), CTL-100 (upgrade restart), XREPO-010, SEC-065, BUG-050 |
+| `reviews.pre_merge_checks.custom_checks` (PR-level pass/fail)       | Cross-cutting policies not tied to one file | TST-010/TST-070 (test coverage), CTL-100 (upgrade restart), XREPO-010, SEC-065, BUG-050 |
 | `reviews.tools.ast-grep` (structural AST patterns)                  | Precise code shapes                         | SEC-030 `InsecureSkipVerify: true`, CODE-020 `OwnerReferences[0]`                  |
 
 Applied conventions:
@@ -58,7 +58,7 @@ Applied conventions:
   rules are `error` (block merge, with `request_changes_workflow: true`): CTL-100/BUG-010
   upgrade-restart, SEC-065 AuthPolicy/HTTPRoute coverage, and BUG-050 RBAC-for-new-watches
   (odh-model-controller). Judgment-heavy checks that need PR context stay `warning`
-  (TST-010, XREPO-010, MIG-050/060) to avoid false-positive blocks. Note: `profile` (kept at
+  (TST-010, TST-070, XREPO-010, MIG-050/060) to avoid false-positive blocks. Note: `profile` (kept at
   `chill`) only tunes CodeRabbit's *built-in* commentary — it does not gate these grounded
   checks, which fire at any profile.
 - **`path_filters`** exclude generated/vendored code so review budget goes to real changes.

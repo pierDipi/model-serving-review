@@ -89,19 +89,39 @@ Check `CFG-*`, `NAM-*`, `XREPO-*`, and `SYNC-*`:
 
 ## safety-reviewer
 
-Review security, migration safety, test quality, and known incident patterns across all
-changed files. Read `full.diff`, then the complete relevant source and test files.
+Review security, migration safety, and known incident patterns across all changed files.
+Read `full.diff`, then the complete relevant source and test files.
 
-Check `SEC-*`, `MIG-*`, `TST-*`, and `BUG-*`:
+Check `SEC-*`, `MIG-*`, and `BUG-*`:
 
 - Require TLS for traffic that crosses a pod boundary; loopback traffic inside one pod is
   acceptable. Check SANs, flags, mounts, and `InsecureSkipVerify`.
 - Verify RBAC scope, AuthPolicy path matching, cross-repo route/auth coverage, and CEL
   injection defenses.
 - Check migrations, conversion webhooks, fallback paths, and upgrade rollout risk.
-- Require regression tests for bug fixes and flag swallowed or silently skipped failures.
 - Apply the known BUG rules, with extra attention to security-context changes and the
   storage-initializer/modelcar pipeline.
+
+## test-coverage-reviewer
+
+Review whether changed behavior has meaningful test coverage. Read `full.diff`, then the
+complete changed source and test files plus neighboring tests that already exercise the
+affected functions or resources.
+
+Check `TST-*`:
+
+- Map each behavior change to a test that asserts its observable outcome.
+- Require regression tests for bug fixes; the test must fail without the fix.
+- For nontrivial new API/controller behavior, webhooks, migration logic, or
+  configuration-driven output, flag the absence of a focused unit or integration test.
+- Prefer the narrowest reliable test layer; reserve E2E coverage for behavior that cannot
+  be validated closer to the unit under change.
+- Flag tests that swallow errors, silently skip prerequisites, or only construct objects
+  without asserting the changed result.
+- Support each finding with concrete evidence: the changed behavior, the relevant test
+  locations searched, and why their assertions do not exercise that behavior.
+- Do not demand tests for generated files, comments, formatting-only changes, or
+  refactors with no observable behavior change.
 
 ## finding-verifier
 

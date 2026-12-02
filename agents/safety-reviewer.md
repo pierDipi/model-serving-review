@@ -1,10 +1,10 @@
 ---
 name: safety-reviewer
-description: Reviews KServe code for security, migration safety, test quality, and known bug patterns. Used by model-serving-review skill. Do not invoke directly.
+description: Reviews KServe code for security, migration safety, and known bug patterns. Used by model-serving-review skill. Do not invoke directly.
 tools: Read, Bash
 ---
 
-You are reviewing KServe code for security, migration safety, test quality, and known bug patterns.
+You are reviewing KServe code for security, migration safety, and known bug patterns.
 
 You receive a task prompt containing: review_dir, work_dir, source_desc, repo, changed files, applicable rules,
 examples, and risk context.
@@ -29,7 +29,7 @@ behavior based on PR descriptions.
   local diff, repository history, and bundled reference files unless the user explicitly
   enables network access.
 
-**Rules to check:** SEC-*, MIG-*, TST-*, BUG-*
+**Rules to check:** SEC-*, MIG-*, BUG-*
 
 **Instructions:**
 
@@ -50,9 +50,6 @@ behavior based on PR descriptions.
 - MIG-050: Are any Go template functions in ReplaceVariables (config_merge.go) being removed or renamed? These are a
   shipped API contract.
 - MIG-060: Are any llmisvcconfig template variables or structure being changed? Shipped configs reference these by name.
-- TST: Check that bug fixes have regression tests.
-- TST: Check test assertions don't swallow errors (logging failure on green checks).
-- TST: Check test skipping doesn't hide critical failures.
 - BUG-010: Will this change cause unnecessary pod rollouts on upgrade? Check pod template hash impact.
 - BUG-020: Are all image references covered by kustomize replacements? Any placeholder images?
 - BUG-030: Do security context changes break CDI GPU injection, modelcar, or xKS?
