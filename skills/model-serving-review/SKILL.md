@@ -21,7 +21,7 @@ opendatahub-io/ai-gateway-operator), OR pass a GitHub PR URL to check out and re
 
 `SKILL_DIR` below means the absolute path of the directory containing this `SKILL.md`:
 
-- **Codex:** use the skill path supplied by the skill loader. If a multi-agent tool is available, launch independent reviewer agents using the portable role prompts in `references/reviewer-roles.md`; otherwise perform the applicable roles sequentially in this session. Use the runtime's file-read mechanism when available, and `bash "$scripts_dir/repo.sh" "$work_dir" cat <path>` otherwise.
+- **Codex:** use the skill path supplied by the skill loader. If a multi-agent tool is available, launch independent reviewer agents using the portable role prompts in `references/reviewer-roles.md`; otherwise perform the applicable roles sequentially in this session. Omit per-agent `model` and `reasoning_effort` overrides unless the user explicitly requests them, so reviewer agents inherit the parent model and reasoning effort. Use the runtime's file-read mechanism when available, and `bash "$scripts_dir/repo.sh" "$work_dir" cat <path>` otherwise.
 - **Claude Code:** substitute `${CLAUDE_SKILL_DIR}` for `SKILL_DIR`, and launch the typed agents named in Step 3.
 
 **Arguments:** `$ARGUMENTS` — optional flags:
@@ -148,7 +148,7 @@ and examples, and matching risk context.
 coverage, and `MAAS-110` owns aggregate readiness semantics while `OBS-010` owns condition lifecycle and actionability.
 For components without custom-resource status, use their established health, response, admin, or API state contract.
 
-Only launch roles for dimensions with applicable changed files. In Codex, launch the applicable roles in parallel when a multi-agent tool is available; otherwise run them sequentially without skipping a role.
+Only launch roles for dimensions with applicable changed files. In Codex, launch the applicable roles in parallel when a multi-agent tool is available; otherwise run them sequentially without skipping a role. Do not pass `model` or `reasoning_effort` to these spawns unless the user explicitly requests an override.
 
 ## Step 4: Pass 2 — Precision Filter
 
