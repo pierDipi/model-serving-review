@@ -10,6 +10,7 @@ SCRIPTS_DIR="$(cd "$(dirname "$0")" && pwd -P)"
 MODE=""
 BASE_REF=""
 PR_URL=""
+PR_BASE_SHA=""
 WORK_DIR=""
 REPO_PATH=""
 
@@ -19,6 +20,7 @@ while [[ $# -gt 0 ]]; do
     --unstaged) MODE="unstaged"; shift ;;
     --branch)   MODE="branch"; shift ;;
     --base)     MODE="base"; BASE_REF="$2"; shift 2 ;;
+    --pr-base)  PR_BASE_SHA="$2"; shift 2 ;;
     --repo)     REPO_PATH="$2"; shift 2 ;;
     https://github.com/*/pull/*)
       PR_URL="$1"; shift ;;
@@ -43,9 +45,26 @@ if [[ -n "$PR_URL" ]]; then
     exit 2
   fi
   cd "$WORK_DIR"
-  MODE="branch"
+  if [[ -z "$PR_BASE_SHA" ]]; then
+    echo "error: PR URL mode requires --pr-base <commit SHA> (use the REST PR .base.sha)" >&2
+    exit 2
+  fi
+  if [[ ! "$PR_BASE_SHA" =~ ^[0-9a-fA-F]{40}$ ]]; then
+    echo "error: --pr-base must be a 40-character commit SHA" >&2
+    exit 2
+  fi
+  if ! git cat-file -e "${PR_BASE_SHA}^{commit}" 2>/dev/null; then
+    echo "error: PR base commit is not present in the checked-out repository: $PR_BASE_SHA" >&2
+    exit 2
+  fi
+  MODE="base"
+  BASE_REF="$PR_BASE_SHA"
 else
-  WORK_DIR=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+  if [[ -n "$REPO_PATH" ]]; then
+    WORK_DIR="$REPO_PATH"
+  else
+    WORK_DIR=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+  fi
   cd "$WORK_DIR"
 fi
 
@@ -103,13 +122,28 @@ case "$MODE" in
     SOURCE_DESC="unstaged changes"
     ;;
   branch)
-    MERGE_BASE=$(git merge-base HEAD "$DB" 2>/dev/null || echo "HEAD~1")
+    if ! DB_COMMIT=$(git rev-parse --verify --quiet "${DB}^{commit}"); then
+      echo "error: unable to resolve default branch ref: $DB (fetch the default branch first)" >&2
+      exit 2
+    fi
+    if ! MERGE_BASE=$(git merge-base HEAD "$DB_COMMIT"); then
+      echo "error: unable to find merge base between HEAD and $DB" >&2
+      exit 2
+    fi
     DIFF_ARGS="${MERGE_BASE}..HEAD"
     SOURCE_DESC="branch ${LOCAL_BRANCH} vs ${DB} ($(git rev-parse --short "${MERGE_BASE}")..$(git rev-parse --short HEAD))"
     ;;
   base)
+    if ! git rev-parse --verify --quiet "${BASE_REF}^{commit}" >/dev/null; then
+      echo "error: unable to resolve base ref: ${BASE_REF}" >&2
+      exit 2
+    fi
     DIFF_ARGS="${BASE_REF}..HEAD"
-    SOURCE_DESC="HEAD vs ${BASE_REF}"
+    if [[ -n "$PR_NUMBER" ]]; then
+      SOURCE_DESC="PR #${PR_NUMBER} ($(git rev-parse --short "${BASE_REF}")..$(git rev-parse --short HEAD))"
+    else
+      SOURCE_DESC="HEAD vs ${BASE_REF}"
+    fi
     ;;
 esac
 

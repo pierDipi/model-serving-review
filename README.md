@@ -100,7 +100,7 @@ Claude Code:
 | `--branch`       | Same as empty (explicit)                                  |
 | `--base <ref>`   | Diff HEAD vs a specific ref                               |
 | `--repo <path>`  | Use an existing local repository instead of a remote clone |
-| `<PR-URL>`       | GitHub PR URL — checks out into a temporary repository; needs network access |
+| `<PR-URL>`       | GitHub PR URL — checks out into a temporary repository and reviews against the PR's REST base SHA; needs network access |
 | `--focus <path>` | Only review files matching this path prefix               |
 | `--comment <PR>` | Post results as a PR comment (requires user approval)     |
 
@@ -191,6 +191,12 @@ evals/
 
 ```bash
 make validate-skill
+```
+
+### Test PR diff selection
+
+```bash
+make test-fetch-context
 ```
 
 ### Test with Codex

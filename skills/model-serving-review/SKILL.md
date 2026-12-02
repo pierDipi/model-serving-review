@@ -42,7 +42,10 @@ PR head using separate tool calls so the approved `gh pr checkout` prefix is rec
    `git remote add origin https://github.com/<owner>/<repo>.git`.
 4. With `workdir` set to `PR_REPO_DIR`, run
    `gh pr checkout <number> --repo <owner>/<repo> --detach`.
-5. Run `bash "${SKILL_DIR}/scripts/fetch-context.sh" --repo PR_REPO_DIR --branch`.
+5. Run `gh api repos/<owner>/<repo>/pulls/<number> --jq .base.sha` and use the printed
+   value as `PR_BASE_SHA`. Use the REST `.base.sha`, not `baseRefOid`; `baseRefOid` follows
+   the current target branch tip and can drift after the PR was opened.
+6. Run `bash "${SKILL_DIR}/scripts/fetch-context.sh" --repo PR_REPO_DIR --pr-base PR_BASE_SHA <PR-URL>`.
 
 For local diffs, run the fetch script directly with the applicable mode and omit `--repo`.
 
