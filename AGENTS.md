@@ -222,6 +222,11 @@ CodeRabbit reviews without the agents' multi-pass verification, so its configs f
 and keep judgment-heavy checks as warnings. When you change a rule that has a clear file trigger or PR-level gate,
 update the matching `coderabbit/*/.coderabbit.yaml` too. See `coderabbit/README.md`.
 
+## Commits
+
+Commit messages should briefly explain **why** the change is needed, not just restate the diff. Keep the message short:
+one clear subject line and, when useful, a body with two or three sentences of motivation or trade-off.
+
 ## Testing
 
 Agents are tested via the eval harness in `evals/`. Each eval fixture creates a synthetic git repo with planted
